@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f9fc">
+  <title>News Tracker</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>News Tracker</a>
+      <button id="refresh" class="refresh"><span aria-hidden="true">↻</span><span id="refresh-label">立即更新</span></button>
+    </div>
+  </header>
+  <main>
+    <div class="page-heading">
+      <h1 id="feed-title">资讯动态</h1>
+      <p id="status" role="status">正在读取订阅源…</p>
+    </div>
+    <nav class="nav" aria-label="资讯分类">
+      <button data-view="all" aria-current="page">全部</button>
+      <button data-view="news">LLM 新闻</button>
+      <button data-view="paper">论文</button>
+      <button data-view="blog">博客</button>
+      <button data-view="repo">开源仓库</button>
+      <button data-view="saved">收藏</button>
+      <button data-view="sources">订阅源</button>
+    </nav>
+    <section class="results" aria-labelledby="feed-title">
+      <div id="filters" class="filters">
+        <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" placeholder="搜索标题、机构或来源…" aria-label="搜索资讯"></label>
+        <select id="company" aria-label="筛选公司" hidden>
+          <option value="">所有公司</option>
+        </select>
+        <select id="sort" aria-label="论文排序" hidden>
+          <option value="recent">发表时间</option>
+          <option value="popular">Daily Papers 点赞数</option>
+          <option value="citations">索引引用数</option>
+        </select>
+      </div>
+      <div class="results-meta">
+        <span id="count"></span>
+        <details id="ranking">
+          <summary>排序依据</summary>
+          <div class="ranking-note">
+            <p><strong>论文</strong> 默认按发表时间从新到旧。选择「Daily Papers 点赞数」后，按最近采集到的 Hugging Face 点赞数降序排列，同分按发表时间。没有 Daily Papers 点赞的论文按 0 处理。</p>
+            <p><strong>引用与机构</strong> 用 arXiv DOI 匹配 OpenAlex，缺项时查询 DataCite。引用数来自标注的索引，按数量降序，缺失值末尾，同分按发表时间。</p>
+            <p><strong>博客与 LLM 新闻</strong> 按订阅源提供的发布时间从新到旧，缺少发布时间时用更新时间，日期缺失的条目排在末尾。关键词用来筛选内容。</p>
+            <p><strong>GitHub</strong> 每个仓库只显示一组，组内按订阅源时间排列，仓库之间按最新匹配动态排列。</p>
+          </div>
+        </details>
+      </div>
+      <div id="entries"></div>
+      <button id="more" class="more" hidden>加载更多</button>
+    </section>
+  </main>
+</body>
+</html>
