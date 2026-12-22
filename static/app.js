@@ -5,6 +5,7 @@ const views = {
   repo: "开源仓库", saved: "我的收藏", sources: "订阅源"
 };
 const batchSize = 16;
+const staticSite = document.documentElement.dataset.mode === "static";
 const el = id => document.getElementById(id);
 const expanded = new Set();
 let data = {items: [], sources: []};
@@ -187,6 +188,7 @@ function render() {
     successful + "/" + data.sources.length + " 个源成功" : "等待首次更新";
   el("status").textContent = notice || ((data.syncing || refreshing) ? "正在更新订阅源…" : status);
   el("feed-title").textContent = views[view];
+  el("refresh").hidden = staticSite;
   el("refresh").disabled = data.syncing || refreshing;
   el("refresh-label").textContent = el("refresh").disabled ? "更新中…" : "立即更新";
   el("filters").hidden = view === "sources";
@@ -238,7 +240,7 @@ function render() {
 
 async function load(force = false) {
   try {
-    const response = await fetch("/api/feed");
+    const response = await fetch(staticSite ? "./feed.json" : "/api/feed");
     if (!response.ok) throw new Error();
     const updated = await response.json();
     if (!force && !notice && JSON.stringify(updated) === JSON.stringify(data)) return;
@@ -270,4 +272,4 @@ el("search").oninput = el("sort").onchange = el("company").onchange = () => { li
 el("more").onclick = () => { limit += batchSize; render(); };
 navigate("all");
 load();
-setInterval(load, 15000);
+if (!staticSite) setInterval(load, 15000);

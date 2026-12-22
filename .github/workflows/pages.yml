@@ -1,0 +1,56 @@
+name: Publish News Tracker
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: news-tracker-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache/restore@v4
+        with:
+          path: data/tracker.sqlite3
+          key: tracker-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: tracker-v1-
+      - name: Fetch feeds and export the site
+        run: |
+          if ! python tracker.py refresh; then
+            echo "::warning::One or more sources could not be refreshed; retaining cached entries."
+          fi
+          python export_site.py _site
+      - uses: actions/cache/save@v4
+        with:
+          path: data/tracker.sqlite3
+          key: tracker-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

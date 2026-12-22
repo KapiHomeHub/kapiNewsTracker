@@ -29,3 +29,9 @@ python tracker.py serve
 论文以 arXiv DOI 匹配 OpenAlex，缺项时补查 DataCite。可查看作者机构和引用计数，按「索引引用数」降序排序，同分按发表时间，未查到的排在末尾。引用数字会标出索引来源，两家的收录口径不同。最近查询成功的元数据会缓存三天。
 
 公开订阅源无需 API 密钥。若运行环境限制网络访问，请允许 `sources.json` 中启用源的域名及其重定向目标。论文元数据还需要访问 `api.openalex.org` 和 `api.datacite.org`。某个来源失败时，页面仍可浏览此前抓取的数据。
+
+## GitHub Pages
+
+仓库可用 GitHub Actions 构建和发布静态页面。启用仓库 **Settings → Pages → Source → GitHub Actions** 后，工作流会在推送至 `main` 时发布，也会每 6 小时重新采集并发布。可以从 Actions 手动运行「Publish News Tracker」。静态网页保留筛选、排序和浏览器收藏，采集由工作流统一完成。
+
+本机可以执行 `python tracker.py refresh` 后运行 `python export_site.py _site` 生成静态页面。使用 `python -m http.server --directory _site 3001` 在本机预览。
