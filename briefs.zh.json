@@ -1,0 +1,1604 @@
+{
+  "arxiv:2612.41057": {
+    "url": "https://arxiv.org/abs/2612.41057v1",
+    "problem": {
+      "text": "异步采样的旧轨迹与训练策略不一致。GRPO 等方法在这类离策略训练中可能出现任务准确率崩塌、通用文本困惑度上升。",
+      "quotes": [
+        "Reinforcement learning (RL) with verifiable rewards substantially improves the reasoning ability of large language models (LLMs), yet realistic off-policy training, characterized by asynchronous rollouts, policy staleness, and training-inference mismatch, exposes a sharp trade-off between advancing task-specific capability and preserving general capability (measured by perplexity on general pre-training text).",
+        "In this regime, widely used algorithms such as GRPO and Score Centering variants suffer severe instability: task accuracy collapses while general-text perplexity drifts substantially."
+      ]
+    },
+    "method": {
+      "text": "NPO 用慢速参数平均抑制漂移，再用前瞻更新跟踪当前策略。在镜像下降目标中约束策略靠近这个移动锚点，无需计算概率比。",
+      "quotes": [
+        "To maximize task-specific gains while keeping general capability intact, we propose Nesterov Policy Optimization (NPO), an off-policy RL algorithm derived from Policy Mirror Descent with a Nesterov-updated anchor policy.",
+        "This anchor uses slow parameter averaging to damp short-term drift and lookahead to track the current policy.",
+        "By regularizing updates toward this moving anchor, our ratio-free mirror-descent objective stabilizes learning from stale, mismatched rollouts."
+      ]
+    },
+    "result": {
+      "text": "作者报告，在 FP4 异步推理与智能体训练基准上，任务准确率优于离策略基线，通用文本困惑度接近基座模型。摘要未给出具体增幅。",
+      "quotes": [
+        "Across reasoning and multi-environment agentic RL benchmarks under FP4 asynchronous training, NPO prevents collapse, substantially improves task accuracy over strong off-policy baselines, and keeps general-text perplexity close to the base model, offering a simple, principled path to high-reward, low-forgetting LLM RL in realistic off-policy settings."
+      ]
+    },
+    "practice": "按轨迹滞后步数分桶，同时观察任务准确率和通用语料困惑度。对比不同锚点更新速度下的收益与遗忘。"
+  },
+  "arxiv:2612.36232": {
+    "url": "https://arxiv.org/abs/2612.36232v1",
+    "problem": {
+      "text": "同传每一步都要决定继续读还是立即译出。固定权重奖励容易偏向低延迟、低质量的输出。",
+      "quotes": [
+        "Simultaneous machine translation (SiMT) must balance translation quality against latency through irrevocable READ/WRITE decisions at every step.",
+        "This encourages exploration of quality--latency trade-offs while discouraging low-quality, low-latency shortcuts."
+      ]
+    },
+    "method": {
+      "text": "先用 SIBS 构造流式对齐数据，再用 FAT-GRPO 采样共享前缀的早译和晚译轨迹。SPA 先按质量感知的帕累托等级排序，再在同级比较延迟。",
+      "quotes": [
+        "First, Sentence-wise Iterative Beam Search Segmentation (SIBS) constructs segment-aligned data using the target model itself as the translator.",
+        "Second, Frontier-Aware Trajectory-GRPO (FAT-GRPO) augments sampled rollouts with shared-prefix alternatives that explore earlier or later commitment.",
+        "Its Satisficing Pareto Advantage (SPA) prioritizes quality-aware Pareto ranks and regulates within-rank latency preferences, rather than ordering all trajectories by a fixed-weight scalar reward."
+      ]
+    },
+    "result": {
+      "text": "ACL 60/60 英译中任务上，平均源语段长为 4.50 词时 COMET 为 86.95，低延迟配置为 2.82 词和 85.65。段长并非端到端耗时。",
+      "quotes": [
+        "Built on Qwen2.5-14B-Instruct, our model achieves 86.95 COMET with a mean source-segment length of 4.50 words on ACL 60/60 English--Chinese; its low-latency setting achieves 85.65 COMET at 2.82 words."
+      ]
+    },
+    "practice": "把准确率与时延分别记录，比较整条质量与延迟曲线，检查标量奖励是否鼓励过早输出。"
+  },
+  "arxiv:2612.39741": {
+    "url": "https://arxiv.org/abs/2612.39741v2",
+    "problem": {
+      "text": "低精度会让 RLVR 任务向量呈现表观稀疏性。各专家更新能量差异大，合并后部分能力难以恢复。",
+      "quotes": [
+        "We show that RLVR task vectors exhibit two properties that are especially important for merging: \\textit{(i)} apparent sparsity under low-precision representation, and \\textit{(ii)} substantial heterogeneity in update energy across experts.",
+        "These properties make sparsification-based heuristics unreliable and cause existing spectral methods to impose an uneven, supply-determined allocation of delivered energy, which strongly affects axis-wise recovery after merging."
+      ]
+    },
+    "method": {
+      "text": "DESA 保留共用谱基，重新分配各专家的更新能量，并给对预算敏感的专家设置最低保留量。",
+      "quotes": [
+        "Motivated by this observation, we propose DESA (\\textbf{D}elivered-\\textbf{E}nergy \\textbf{S}pectral \\textbf{A}llocation), a spectral merging method that explicitly reallocates expert-level delivered energy while preserving a shared spectral frame.",
+        "DESA introduces controlled budget equalization across experts together with retention floors that prevent under-allocation to experts whose capabilities are sensitive to reduced budget."
+      ]
+    },
+    "result": {
+      "text": "作者在语言和视觉语言 RLVR 专家池中均观察到平均准确率与能力恢复度优于强基线。摘要未列出绝对数值。",
+      "quotes": [
+        "Across both language and vision-language RLVR expert pools, DESA consistently outperforms strong baselines in average accuracy and recovery."
+      ]
+    },
+    "practice": "合并不同奖励任务的检查点时，同时记录逐任务恢复率和专家能量占比，排查平均分掩盖的单项退化。"
+  },
+  "arxiv:2612.40227": {
+    "url": "https://arxiv.org/abs/2612.40227v1",
+    "problem": {
+      "text": "自生成数学题没有参考答案。求解器的多数票可能把共同错误变成训练标签。",
+      "quotes": [
+        "Reinforcement learning with verifiable rewards has driven strong progress in mathematical reasoning, but self-evolving methods that generate their own problems lack reference answers.",
+        "Existing frameworks rely on the Solver's majority vote for pseudo-labels; this signal often fails on hard boundary problems and trains the model on shared errors."
+      ]
+    },
+    "method": {
+      "text": "ACE 让冻结的代码模型为每道题生成程序，利用执行结果定标签、重加权中间步骤，再用代码嵌入增加课程多样性。",
+      "quotes": [
+        "To address this challenge, we propose Anchored Co-Evolution (ACE), a framework that grounds self-evolution in deterministic code execution rather than model consensus.",
+        "In ACE, a frozen Coder writes a program for each generated question, and the framework uses this single artifact in three practical ways at no extra query cost: (1) establishing verified ground-truth labels through execution consensus, (2) guiding intermediate reasoning steps via privileged step reweighting, and (3) promoting curriculum diversity using code embeddings."
+      ]
+    },
+    "result": {
+      "text": "在四个基座上，作者报告 ACE 在七个数学和三个通用推理基准上的平均准确率最高，多轮训练未出现崩塌。",
+      "quotes": [
+        "Across four backbones, ACE achieves the highest average accuracy on seven math benchmarks and three general reasoning benchmarks, with steady multi-round improvements and no training collapse."
+      ]
+    },
+    "practice": "若已有代码执行器，可先比较投票标签与执行标签的分歧率，重点复核边界难题并隔离执行环境。"
+  },
+  "arxiv:2612.36261": {
+    "url": "https://arxiv.org/abs/2612.36261v1",
+    "problem": {
+      "text": "GRPO 给整条轨迹的每个 token 广播同一优势值，无法区分关键推理步骤和次要步骤。",
+      "quotes": [
+        "Group-relative policy optimization (GRPO) provides a stable recipe for outcome-based RL on language model reasoning, but its credit assignment is coarse: it broadcasts a single trajectory advantage to every token, regardless of how individual steps contribute to the outcome."
+      ]
+    },
+    "method": {
+      "text": "RLPgR 把轨迹解析成进度依赖图，按节点依赖关系有界缩放已有优势，保留正负号。作者另训练 Qwen3-8B 标注器以降低建图成本。",
+      "quotes": [
+        "RLPgR parses each rollout into a Progress Dependency Graph (PDG), where each node groups a contiguous span of steps into a milestone-level unit with a locally validatable artifact, and directed edges connect a node to the artifacts it depends on.",
+        "Using the PDG, RLPgR rescales the group-relative advantage by a small, bounded, sign-preserving factor at the node level.",
+        "To reduce PDG construction cost, we train an open Qwen3-8B progress annotator amortizing a one-time proprietary bootstrap."
+      ]
+    },
+    "result": {
+      "text": "在五个数学推理基准上，作者报告该方法与强结果奖励和过程奖励基线表现相当，未声称全面领先。",
+      "quotes": [
+        "Across model families and sizes on five math reasoning benchmarks, RLPgR is competitive with strong outcome-RL and process-RL baselines."
+      ]
+    },
+    "practice": "先做节点标签扰动和缩放强度消融，再核算建图开销，判断相同训练预算下是否值得加入过程监督。"
+  },
+  "arxiv:2612.28290": {
+    "url": "https://arxiv.org/abs/2612.28290v1",
+    "problem": {
+      "text": "搜索智能体需要反复检索，成本高，策略提升后原有问题又会变得太简单。",
+      "quotes": [
+        "Developing these skills, however, requires repeated, potentially costly searches and questions that remain challenging as the agent improves."
+      ]
+    },
+    "method": {
+      "text": "用本地搜索环境和证据图生成问题，先用简单题做 SFT，再用难题做异步 RL，更新后的策略继续指导出题。",
+      "quotes": [
+        "To reduce costs, we build a local environment that approximates live web search over 645 million documents so the agent can generalize to live search.",
+        "During question synthesis, evidence graphs from hyperlinked Wikipedia articles supply clues, and local searches gauge question difficulty.",
+        "We use easier questions from the first loop for a cold start with SFT, then use asynchronous RL on harder questions.",
+        "After the updated policy guides further synthesis, a second RL round brings it to 73.1%."
+      ]
+    },
+    "result": {
+      "text": "内部评测准确率从 SFT 后的 46.8% 升至首轮 RL 后的 69.6%，第二轮达到 73.1%。",
+      "quotes": [
+        "On our internal evaluation set, the first RL round raises accuracy from 46.8% after SFT to 69.6%.",
+        "After the updated policy guides further synthesis, a second RL round brings it to 73.1%."
+      ]
+    },
+    "practice": "分开记录本地检索与真实网页评测，检查生成题的难度能否随策略提升。"
+  },
+  "arxiv:2612.30215": {
+    "url": "https://arxiv.org/abs/2612.30215v1",
+    "problem": {
+      "text": "固定导航流程难以应对长程探索，视觉相似的目标可能导致提前停止。",
+      "quotes": [
+        "However, many specialized vision-and-language navigation (VLN) systems use fixed, task-specific interaction loops, limiting their ability to adapt to complex, long-horizon navigation and to general-purpose tasks beyond navigation.",
+        "Even with a harness designed to help them complete navigation tasks, frontier VLMs still exhibit failures such as losing their bearings during extended exploration or stopping prematurely after mistaking a visually similar candidate for the intended target."
+      ]
+    },
+    "method": {
+      "text": "WorldWalker 给通用编程智能体增加导航工具，混合图文轨迹和通用数据做 SFT，再在模拟器中进行闭环 RL。",
+      "quotes": [
+        "We build WorldWalker-Harness (WWH) by extending a general coding agent with navigation capabilities to support interaction with both the physical and digital worlds.",
+        "We use supervised fine-tuning (SFT) on interleaved image-text navigation trajectories and general-purpose agent data, then apply large-scale closed-loop reinforcement learning (RL) in simulation."
+      ]
+    },
+    "result": {
+      "text": "四项导航基准上，122B 模型平均成功率从基座的 42.7% 提高到 83.4%。35B 模型经在线策略蒸馏和闭环 RL 达到 81.7%。",
+      "quotes": [
+        "Across four navigation benchmarks, WorldWalker-122B achieves an average success rate (SR) of 83.4%, up from 42.7% for its Qwen3.5-122B-A10B base model and surpassing GPT-6 Astra (79.2%).",
+        "The more efficient WorldWalker-35B achieves 81.7% mean SR after on-policy distillation (OPD) from WorldWalker-122B followed by closed-loop RL."
+      ]
+    },
+    "practice": "分别记录迷航与提前停止的失败率，比较先蒸馏再强化和直接强化的采样成本。"
+  },
+  "arxiv:2612.36561": {
+    "url": "https://arxiv.org/abs/2612.36561v1",
+    "problem": {
+      "text": "医学图像问答只奖励最终答案时，正确答案会掩盖中间视觉推理错误。",
+      "quotes": [
+        "Reliable diagnosis demands a rigorous clinical trajectory before reaching a conclusion; collapsing this multi-step process into a single scalar reward allows correct answers to mask severe visual hallucinations while leaving errors untraceable."
+      ]
+    },
+    "method": {
+      "text": "MedTrace 将回答拆成读片步骤，用已有图像标注逐步核验，奖励只分配给对应步骤。",
+      "quotes": [
+        "Specifically, we decompose each response into reading steps, from the examination and the findings in each image to the conclusion, verify each step against existing image annotations, and credit the resulting reward only to the step that earned it, turning ordinary annotations into process supervision without reference reasoning traces."
+      ]
+    },
+    "result": {
+      "text": "在同一阶段的数据与训练预算下，六项基准平均分比对照方法高 1.00 至 3.14 个百分点。",
+      "quotes": [
+        "Under the same Stage~1 data and training budget, MedTrace leads five answer-level and two step-level RL baselines by 1.00 to 3.14 percentage points on the six-benchmark average."
+      ]
+    },
+    "practice": "设计按步骤对齐的奖励掩码，独立检查局部事实正确率和终局得分。"
+  },
+  "arxiv:2612.39464": {
+    "url": "https://arxiv.org/abs/2612.39464v1",
+    "problem": {
+      "text": "图像分割通常依赖任务专用网络或掩码解码器。",
+      "quotes": [
+        "Existing approaches often rely on task-specific networks or dedicated mask decoders to predict whether each pixel belongs to the target."
+      ]
+    },
+    "method": {
+      "text": "SegScale 用视觉语言模型以文本形式逐点输出轮廓坐标，并通过强化学习改善掩码重合度。",
+      "quotes": [
+        "We developed SegScale, a vision-language model that takes an image and a text prompt as input and generates the target's boundary coordinates directly as text.",
+        "We improved mask overlap through reinforcement learning and visualised how the model's attention shifted as it traced each boundary."
+      ]
+    },
+    "result": {
+      "text": "作者报告扩大模型和训练集有助于分割质量，RL 提高了掩码重合度。摘要没有给出独立的 RL 增益。",
+      "quotes": [
+        "Our results suggest that larger models and more training data improve segmentation performance.",
+        "We improved mask overlap through reinforcement learning and visualised how the model's attention shifted as it traced each boundary."
+      ]
+    },
+    "practice": "把坐标格式合法率与掩码重合度分开统计，固定模型和数据规模后再对照 RL 的贡献。"
+  },
+  "arxiv:2612.04365": {
+    "url": "https://arxiv.org/abs/2612.04365v2",
+    "problem": {
+      "text": "合成指令数据常依赖教师模型。程序能否用更低的标注成本补充推理训练？",
+      "quotes": [
+        "Synthetic instruction-tuning data is usually written by another language model."
+      ]
+    },
+    "method": {
+      "text": "用短程序生成构造上保证正确的多跳演绎问题和解答，按比例混入指令微调数据。",
+      "quotes": [
+        "We study the opposite extreme, multi-hop deduction problems and solutions written by a short program, which are correct by construction and contain no world knowledge.",
+        "Replacing 5-40% of an instruction-tuning mixture with such documents raises the accuracy of Qwen2.5-7B on ProofWriter at depth 3 by up to 15 points, above Qwen2.5-14B and 32B trained on the same corpus, and by up to 6.4 points on FOLIO, 6.7 on the multi-step subtasks of BIG-Bench Hard and 4.4 on GPQA-Diamond, while general benchmarks stay mostly unchanged."
+      ]
+    },
+    "result": {
+      "text": "替换 5–40% 的数据后，Qwen2.5-7B 在 ProofWriter 深度 3 上的准确率最多提高 15 个百分点。通用基准大致不变。",
+      "quotes": [
+        "Replacing 5-40% of an instruction-tuning mixture with such documents raises the accuracy of Qwen2.5-7B on ProofWriter at depth 3 by up to 15 points, above Qwen2.5-14B and 32B trained on the same corpus, and by up to 6.4 points on FOLIO, 6.7 on the multi-step subtasks of BIG-Bench Hard and 4.4 on GPQA-Diamond, while general benchmarks stay mostly unchanged."
+      ]
+    },
+    "practice": "在进入数学 RL 前做合成数据占比消融，同时用生成器外的题目检查泛化。"
+  },
+  "arxiv:2612.35151": {
+    "url": "https://arxiv.org/abs/2612.35151v1",
+    "problem": {
+      "text": "即使后续消息与回答无关，也会改变模型对前一轮回答的评分，直接蒸馏会学到无关偏移。",
+      "quotes": [
+        "Although distilling this score change yields strong empirical gains, we show that the change itself contains a systematic confound: even empty templates or unrelated messages induce sizable, response-dependent score shifts."
+      ]
+    },
+    "method": {
+      "text": "CoSD 对比真实反馈和其他会话随机反馈引起的分数变化，用差值抵消共有偏移，无需额外生成或外部奖励模型。",
+      "quotes": [
+        "Theoretically, we show that this component is message-independent and enters the score additively, so it cancels when scores under the real message are contrasted with those under randomly sampled reference messages, without estimating it.",
+        "Building on this result, we propose CoSD (Contrastive Self-Distillation), which distills how much more the real message shifts the model's scores than a few reference messages from other interactions, requiring no external reward model, preference annotations, or additional generation."
+      ]
+    },
+    "result": {
+      "text": "作者在两套真实交互语料和多种基座上测试，在线与离线策略训练均优于初始模型和 SDPO。摘要未报差值。",
+      "quotes": [
+        "Extensive experiments across multiple backbone models, two real-world interaction corpora, and both on- and off-policy training show that CoSD improves over the initial model and outperforms SDPO."
+      ]
+    },
+    "practice": "加入空反馈和随机反馈对照，测量无关消息引发的梯度变化，并确保参考会话已脱敏。"
+  },
+  "arxiv:2612.38896": {
+    "url": "https://arxiv.org/abs/2612.38896v1",
+    "problem": {
+      "text": "历史轨迹很少到达任务后期，环境又难以重建，直接蒸馏会缺少后段动作样本。",
+      "quotes": [
+        "Rebuilding the environment for post-training, as reinforcement learning requires, is often impractical: it may be proprietary, involve real users, or be too expensive to run again.",
+        "The deployed agent that collected them is weak, so few episodes reach the later stages of a task, and the training data hold few steps from them."
+      ]
+    },
+    "method": {
+      "text": "CDUP 将轨迹分阶段，按各阶段到达率定位第一个瓶颈，从那里开始按固定比例上采样。",
+      "quotes": [
+        "We propose CDUP (Context Distillation with bottleneck UPsampling), a simple and effective recipe that has an LM agent segment the trajectories into task stages, locates the bottleneck from the share of episodes reaching each stage, and upsamples the steps from it onward at a fixed ratio."
+      ]
+    },
+    "result": {
+      "text": "WebShop 上，较普通上下文蒸馏，Llama-3.2-3B 和 Qwen2.5-3B 的成功率分别提升 16.4 和 3.1 个百分点。",
+      "quotes": [
+        "On WebShop, CDUP improves success over CD by 16.4 percentage points with Llama-3.2-3B and 3.1 with Qwen2.5-3B, and on ScienceWorld by 16.9 and 9.9."
+      ]
+    },
+    "practice": "绘制分阶段到达率曲线，在固定训练步数下对比瓶颈上采样与全轨迹均匀采样。"
+  },
+  "https://github.com/verl-project/verl/pull/9256": {
+    "url": "https://github.com/verl-project/verl/pull/9256",
+    "problem": {
+      "text": "Megatron 增量同步会漏掉 GLM 融合投影的部分更新。训练与同步都不报错，rollout 端却可能一直用旧权重。",
+      "quotes": [
+        "Fixes a **silent correctness issue in Megatron delta weight synchronization** where fused GLM projection weights can remain stale on the rollout side while training and weight synchronization continue without errors."
+      ]
+    },
+    "method": {
+      "text": "在 delta_export 中按融合关系分组转换源参数，传输时仍只发送发生变化的元素。",
+      "quotes": [
+        "This revision replaces that check with support for fused weight mappings in `delta_export`, allowing the affected weights to be synchronized correctly. The key idea is to **group parameters for conversion while preserving element-level sparsity for transmission**."
+      ]
+    },
+    "result": {
+      "text": "作者报告仓库内 41 项 CPU 测试通过，并对 K/V 与拆分 Q 两类映射进行了连续四步的增量重建与全量转换对照。",
+      "quotes": [
+        "41 in-repository CPU tests passed.",
+        "Both K/V and split-Q mappings were validated over four consecutive update steps. At each step, the exported deltas were applied to the previously reconstructed HF weights and compared against an independent full conversion performed by the Bridge."
+      ]
+    },
+    "practice": "对使用融合投影的 GLM 作业，增加仅修改 K 分量的回归用例，按步比对 rollout 端权重与全量导出。"
+  },
+  "https://github.com/verl-project/verl/pull/9364": {
+    "url": "https://github.com/verl-project/verl/pull/9364",
+    "problem": {
+      "text": "开启 Score Centering 后，actor 与参考模型用不同口径的对数概率计算 KL。即使策略相同也可能出现非零损失和梯度。",
+      "quotes": [
+        "Fix the actor-side reference KL penalty when Score Centering aligns a token to verified sampler support. Previously, the actor used `log p(a) - log p(S)` while the reference used `log p_ref(a)`. Even identical policies could produce a nonzero K3 loss and gradient."
+      ]
+    },
+    "method": {
+      "text": "参考 KL 使用未经采样支持集归一化的 actor 对数概率，保留策略梯度自身的修正。",
+      "quotes": [
+        "[algo, worker] fix: use unshifted actor log-probs for reference KL with score centering",
+        "The reference penalty here follows verl's existing sampled-token convention."
+      ]
+    },
+    "result": {
+      "text": "作者的同策略示例中，零优势、单位 KL 系数下，K3 惩罚从 0.03768206 降到零，首个 logit 的梯度从 0.116667 降到零。四个新增 CPU 用例均通过。",
+      "quotes": [
+        "For identical policies `[0.40, 0.35, 0.25]` and support on the first two tokens, sampling the first token with zero advantage and a unit KL coefficient gave a K3 penalty of `0.03768206` and a first-logit gradient of `0.116667`. Both are now zero.",
+        "The four new CPU cases failed on the unchanged base (`f46cf8c2`) with only the test added. All four pass with the fix."
+      ]
+    },
+    "practice": "打开支持集校正时，固定相同的 actor 和 reference，断言 KL 损失与梯度都接近零。另测 rollout KL，避免混用两种指标。"
+  },
+  "https://github.com/skyrl-project/SkyRL/pull/2923": {
+    "url": "https://github.com/skyrl-project/SkyRL/pull/2923",
+    "problem": {
+      "text": "两个很接近的 token 对数概率分别舍入到 FP32 后再相减，会把真实的微小对数比抹成零，影响 PPO 和 KL。",
+      "quotes": [
+        "Every KL estimator (K1/K2/K3) and the PPO ratio start from the sampled log-ratio `log_probs - log_probs_base`. Each log-prob was computed as `fl32((z_a - max) - L)`, where `L = log1p(tail)` is the log-normalizer measured from the max. Rounding that sum to fp32 adds up to half an ulp of `|log p|` to each log-prob, about `2.4e-7` at `log p = -7`. So a smaller log-ratio can come out as `0`."
+      ]
+    },
+    "method": {
+      "text": "只在选中 token 的对数概率最后一步用 FP64，词表规模运算与反向传播仍保留 FP32。",
+      "quotes": [
+        "Each selected-log-prob producer now finishes `z_a - max - L` in fp64, with `z_a - max` exact. That leaves only the error of the two fp32 log-normalizers in a log-ratio. Because `|log p| = (max - z_a) + L`, `L` is never larger than `|log p|`. The max is never added back.",
+        "The vocabulary-sized math and the backward stay fp32 (per-row `grad_output` is cast back to fp32 before scaling vocabulary buffers)."
+      ]
+    },
+    "result": {
+      "text": "在 NumPy 模拟的非最大概率 token 上，当 log p 约为 −5，绝对误差的 p99 从 4.4e-7 降到 2.3e-8。作者同时指出，极小真实比值下 BF16 的相对误差可能更高。",
+      "quotes": [
+        "The figures below are p99 absolute log-ratio errors from a numpy simulation that emulates each fp32 step (152k-vocab rows, fp32 logits, 65 logits perturbed by `1e-2 × N(0,1)`, 200 trials):",
+        "non-argmax, log p ≈ -5 | 4.4e-7 | 2.3e-8",
+        "**bf16 relative error.** With bf16 logits and tiny true log-ratios, the old path often returns exactly 0. The new one returns noise of the size of `L`'s error, so the p99 relative error can be higher."
+      ]
+    },
+    "practice": "监控小策略步长下的对数比归零比例，按 token 概率分桶与高精度参照对比，区分绝对和相对误差。"
+  },
+  "https://github.com/skyrl-project/SkyRL/pull/2922": {
+    "url": "https://github.com/skyrl-project/SkyRL/pull/2922",
+    "problem": {
+      "text": "策略置信度很高或学生接近教师时，概率舍入和相减会抹掉小梯度。仅修改 K3 的前向公式仍会留下导数误差。",
+      "quotes": [
+        "Preserve small loss gradients when a policy is highly confident or a student approaches its teacher.",
+        "Sampled k3's `exp(r) - 1 - r` loses both small values and gradients. Replacing only its forward expression with `expm1(r) - r` does not fix the derivative."
+      ]
+    },
+    "method": {
+      "text": "在概率舍入前保留小残差，统一稳定的对数归一化与软交叉熵计算，对 K3 的值和导数采用小量级数展开。",
+      "quotes": [
+        "Share stable log-normalization, selected-token gradients, soft-CE gradients from logit differences, and k3 value/derivative arithmetic in `skyrl/backends/skyrl_train/utils/numerics.py`. Small-argument series preserve compiled execution where it matters (`k3`, selected-token targets)."
+      ]
+    },
+    "result": {
+      "text": "作者报告，当对数比绝对值不超过 1e-4 时，K3 KL 值的相对误差从 100% 降到 3e-8。另有 210 项 CPU 测试通过。",
+      "quotes": [
+        "k3 KL value rel. err at \\|r\\| ≤ 1e-4 | 100% | 3e-8 |",
+        "210 CPU tests passed"
+      ]
+    },
+    "practice": "构造师生 logits 几乎相等的输入，对照高精度梯度，尤其要覆盖编译后的前向和反向路径。"
+  },
+  "https://github.com/huggingface/trl/pull/9139": {
+    "url": "https://github.com/huggingface/trl/pull/9139",
+    "problem": {
+      "text": "异步 GRPO 中，极端采样概率差会让指数运算溢出。即使异常 token 已被掩码，损失或梯度仍可能变成 NaN。",
+      "quotes": [
+        "Extreme or mismatched sampler log probabilities can produce an FP32 log-ratio above about 88.7, overflowing `exp`. With `score_centering=False`, a masked outlier can still cause NaN gradients or a NaN loss; with centering enabled, the maximum importance-sampling ratio metric can become infinite."
+      ]
+    },
+    "method": {
+      "text": "计算损失前先把被屏蔽的对数比置零，再取指数。指标使用脱离计算图且截断的比值识别异常。",
+      "quotes": [
+        "Identify outliers using a detached, clamped ratio for metrics and zero masked log-ratios before exponentiating for the loss."
+      ]
+    },
+    "result": {
+      "text": "作者在 CPU 上复现并确认修复后损失、梯度和比值均为有限值。115 项通过、278 项跳过，溢出集成测试需要加速器。",
+      "quotes": [
+        "115 passed, 278 skipped on CPU. The overflow integration test is accelerator-only, skipped on CPU and covered by the CUDA CI jobs.",
+        "CPU reproduction against main and this branch: main produced NaN gradients without centering and an infinite maximum ratio; this branch produced finite loss, gradients, and ratio for the outlier."
+      ]
+    },
+    "practice": "在陈旧 rollout 回放中注入极端对数概率差，覆盖正负优势和两种中心化设置，同时检查 loss、梯度和最大比值。"
+  },
+  "https://github.com/huggingface/trl/pull/9120": {
+    "url": "https://github.com/huggingface/trl/pull/9120",
+    "problem": {
+      "text": "Gemma 3 的图像提示模板已经包含 BOS。打分时又添加一次，使图像 token 类型标记错移一位，而生成阶段正常。",
+      "quotes": [
+        "Gemma 3's template already starts with `<bos>`, and this call added a second one. `token_type_ids` came out one token longer than `prompt_ids` and was shifted by one against `input_ids`, so Gemma 3's bidirectional attention block over each image left out the first image token and took in the token after the last one. Nothing raised, and generation used the right `token_type_ids`."
+      ]
+    },
+    "method": {
+      "text": "仅在渲染后的文本不以 BOS 开头时补充特殊 token，兼容模板本身不带 BOS 的模型。",
+      "quotes": [
+        "The call now adds special tokens only when the rendered text does not already start with the BOS token."
+      ]
+    },
+    "result": {
+      "text": "Tiny Gemma 3 单图测试中，每张图的错标位置从 2 个变成 0 个。相对正确参照，平均与最大对数概率绝对误差由 0.030 和 0.115 降至零。",
+      "quotes": [
+        "Tiny Gemma 3, one image per prompt, scoring passes, compared with a forward pass that uses the correct `token_type_ids` (completion tokens, nats per token): | | `token_type_ids` / `input_ids` columns | mislabeled positions per image | mean / max abs log-prob diff | |---|---|---|---| | main (726b6fdc) | 281 / 280 | 2 | 0.030 / 0.115 | | this PR | 280 / 280 | 0 | 0 / 0 |"
+      ]
+    },
+    "practice": "对多模态 GRPO 分别核对生成和打分时的 token 边界，覆盖模板自带与不带 BOS 两种情况。"
+  },
+  "https://github.com/sgl-project/sglang/pull/43419": {
+    "url": "https://github.com/sgl-project/sglang/pull/43419",
+    "problem": {
+      "text": "Marlin 加载量化 MoE 时，原始权重、逐专家重排结果和堆叠张量会同时占用显存，模型还没开始推理就可能 OOM。",
+      "quotes": [
+        "repack every expert into a Python list and then `torch.stack` it, while the layer's original packed weight is still alive. For one layer that is three copies of the expert weights at the peak. On a model whose weights nearly fill the GPU this transient is what fails: loading `RedHatAI/Qwen3.8-Flash-Next-NVFP4` through Marlin on a 96 GB RTX PRO 6000 ran out of memory during weight processing. With this change the same configuration loads."
+      ]
+    },
+    "method": {
+      "text": "利用 FP4 检查点与 Marlin 布局字节数相同的特性，逐个专家在原存储上重排，再返回新的张量视图。",
+      "quotes": [
+        "The Marlin layout has exactly the same byte count as the packed FP4 checkpoint layout (`size_n * size_k / 2` bytes per expert), so the layer's own weight can hold the repacked experts.",
+        "With `in_place=True` each expert is repacked into the input tensor's own storage, one expert at a time, and the result is returned as a Marlin-shaped view of that storage."
+      ]
+    },
+    "result": {
+      "text": "单层 NVFP4 测试中，准备阶段相对调用前的显存峰值从 1.564 GiB 降至 0.391 GiB，耗时从 6.52 秒变为 6.51 秒。这些数字只对应单层。",
+      "quotes": [
+        "The test used one Qwen3.8-Flash-Next-shaped routed-expert layer: 512 experts, hidden 2560, intermediate 640, 1.17 GiB of packed NVFP4 weights. `torch.cuda.max_memory_allocated()` above the pre-call baseline, during `prepare_moe_nvfp4_layer_for_marlin`: | | peak during preparation | time | |---|---|---| | main | 1.564 GiB | 6.52 s | | this PR | 0.391 GiB | 6.51 s |"
+      ]
+    },
+    "practice": "启动量化 MoE rollout 服务时，把加载峰值与推理常驻显存分开测，检查重排后权重是否逐位一致。"
+  },
+  "https://github.com/skyrl-project/SkyRL/pull/2972": {
+    "url": "https://github.com/skyrl-project/SkyRL/pull/2972",
+    "problem": {
+      "text": "在上下文并行下，DSA 索引器给出错误的 top-k。Megatron 没有向 cuDNN 传递查询因果偏移。",
+      "quotes": [
+        "Fixes wrong top-k results from cuDNN's DeepSeek Sparse Attention (DSA) indexer when context parallelism (CP) is larger than 1.",
+        "TLDR: megatron-core does not pass `q_causal_offsets` to cuDNN."
+      ]
+    },
+    "method": {
+      "text": "在运行时补齐 q_causal_offsets，让各段查询使用正确的因果掩码。",
+      "quotes": [
+        "TLDR: megatron-core does not pass `q_causal_offsets` to cuDNN.",
+        "A runtime patch fills in the offsets."
+      ]
+    },
+    "result": {
+      "text": "与暴力检索对照，CP 为 2 和 4 时，12 项失败变为全部通过，平均召回率从 0.38–0.53 提高至 1.000。未跑完整 RL 训练。",
+      "quotes": [
+        "| New GPU test: top-k vs brute force, CP 2 and 4 | 12 failed (mean recall 0.38-0.53) | 12 passed (mean recall 1.000) |",
+        "Not run: the full GLM-5.3 model, a reinforcement learning run with rollouts, and training without index sharing."
+      ]
+    },
+    "practice": "开启 CP 后，用相同序列与单卡对照 top-k 索引，尤其检查后半段查询。"
+  },
+  "https://github.com/vllm-project/vllm/pull/76117": {
+    "url": "https://github.com/vllm-project/vllm/pull/76117",
+    "problem": {
+      "text": "MI300X 上，负零编码在 FNUZ 下变成 NaN，可能使 GLM 稀疏注意力索引器静默丢弃一个头的分数。",
+      "quotes": [
+        "On gfx942 (MI300X, FP8 is E4M3FNUZ) the GLM-5.3-Flash sparse-attention indexer silently drops an index head from a query row's pool scores whenever one component of that head's query rounds to -0 (Fixes #76115).",
+        "The byte `0x80` is the exception: -0 in OCP, NaN in FNUZ."
+      ]
+    },
+    "method": {
+      "text": "阻止量化查询中的特殊字节按 FNUZ 解释为 NaN。",
+      "quotes": [
+        "[Bugfix][ROCm][GLM-5.3-Flash] Keep the FNUZ NaN byte out of the indexer query on gfx942"
+      ]
+    },
+    "result": {
+      "text": "作者在多组 GSM8K 运行中未观察到请求失败。这不能证明所有模型的精度都会提升。",
+      "quotes": [
+        "| GSM8K, 1,319 questions (strict / flexible) | 1,275 / 1,274 (96.66% / 96.59%); second run 1,282 / 1,281 | 1,279 / 1,278 (96.97% / 96.89%) | 1,280 / 1,279 (97.04% / 96.97%) |",
+        "No request failed in any run."
+      ]
+    },
+    "practice": "对比不同 FP8 格式下的查询字节及逐头得分，单独验证预填充和解码路径。"
+  },
+  "https://github.com/huggingface/trl/pull/9154": {
+    "url": "https://github.com/huggingface/trl/pull/9154",
+    "problem": {
+      "text": "Blackwell GPU 上的异步 GRPO 和蒸馏可能在训练首步崩溃或卡死。",
+      "quotes": [
+        "Fix AsyncGRPO and AsyncDistillation crashing or hanging on Blackwell GPUs",
+        "On B300, training crashes at the first step with vLLM 0.23 (`fmax()` error) and with Gemma 3 on vLLM 0.35 (`head_dim=256` with a sliding window), and it hangs without any error on vLLM 0.26."
+      ]
+    },
+    "method": {
+      "text": "两个训练器在该硬件上改用 flash-attn2 第四版，以兼容性换取稳定性。",
+      "quotes": [
+        "Use `flash-attn2` version 4 on Blackwell GPUs in both trainers: it supports every attention shape we checked, with every vLLM version TRL supports, and it also supports softcapping (Gemma 2)."
+      ]
+    },
+    "result": {
+      "text": "对照 FP32 SDPA，在 vLLM 0.23 和 0.35 下验证的 56 个形状全部通过。原先能用 flash-attn4 的场景可能变慢。",
+      "quotes": [
+        "- Kernel alone, 56 attention shapes against fp32 SDPA: `flash-attn2` v4 passes all 56 with vLLM 0.23 and 0.35.",
+        "It is slower than `flash-attn4` where `flash-attn4` works, so a follow-up PR will use `flash-attn4` again for the setups and attention shapes where it is reliable."
+      ]
+    },
+    "practice": "在 Blackwell 上按注意力形状跑正确性与吞吐回归，不要只测试模型能否加载。"
+  },
+  "https://github.com/radixark/miles/pull/5644": {
+    "url": "https://github.com/radixark/miles/pull/5644",
+    "problem": {
+      "text": "容错独立数据并行中的样本身份收集失败，训练步反复被丢弃、重试。",
+      "quotes": [
+        "- `SampleIdentityExtractor.gather_sample_identities` called `dist.all_gather_object(..., group=parallel.effective_dp.gloo_group)`.",
+        "- In FT `indep_dp` mode, `effective_dp.gloo_group` is a standalone `torchft` `ProcessGroupGloo` (not registered in `torch.distributed`'s world group map and without `all_gather_single` override), raising `RuntimeError: No backend type associated with device type cpu`.",
+        "That caused every `train_one_step` to return `DISCARDED_SHOULD_RETRY`, starving `trainer_weight_update_before_send` until the 300s soak fault hook expired."
+      ]
+    },
+    "method": {
+      "text": "改用 GeneralPGUtil 收集对象，区分原生通信组与独立容错通信组。",
+      "quotes": [
+        "- Add `GeneralPGUtil.all_gather_object` (delegating to `dist.all_gather_object` for native groups and `_all_gather_object_via_util` via `util.all_gather` for standalone FT groups) and route `gather_sample_identities` through it."
+      ]
+    },
+    "result": null,
+    "practice": "在故障注入后检查样本身份是否跨 rank 一致，并统计有效训练步。"
+  },
+  "https://github.com/skyrl-project/SkyRL/pull/2521": {
+    "url": "https://github.com/skyrl-project/SkyRL/pull/2521",
+    "problem": {
+      "text": "回放采样支持集时，需要高效地计算候选词的输出投影。",
+      "quotes": [
+        "Use the configured fused LM-head backend for sample-support replay."
+      ]
+    },
+    "method": {
+      "text": "用 Triton 直接按候选词行投影，使用 FP32 累加，再恢复行布局进行归一化。",
+      "quotes": [
+        "Triton projects the selected vocabulary candidates directly from hidden states and LM-head weights, avoiding full-vocabulary logits and gathered `[candidate pairs, hidden size]` intermediates.",
+        "One Triton program computes each selected dot product with fp32 accumulation.",
+        "The scorer then restores its existing row layout for normalization and entropy."
+      ]
+    },
+    "result": {
+      "text": "作者的 H100 基准中，Nemotron 120B 形状下的一组延迟由 5.94 ms 降到 5.17 ms。该数据是算子对照。",
+      "quotes": [
+        "The benchmark used one 8× NVIDIA H100 80 GB node with 180 CPU requested and limited, BF16, a packed batch of 1 × 16,384 tokens, `top_k=64`, mean realized support 2.33, and 12% empty rows.",
+        "Entries below show **Torch → `triton_block_sparse` latency in milliseconds (percentage reduction)**:",
+        "| Nemotron 120B `(4096, 131072)` | 5.94 → 5.17 (13.0%) | 21.26 → 16.50 (22.4%) | 34.57 → 7.17 (79.3%) | 149.70 → 118.85 (20.6%) |"
+      ]
+    },
+    "practice": "按候选集大小测量前向和反向总开销，另核对稀疏分片上的空梯度。"
+  },
+  "https://github.com/huggingface/trl/pull/9159": {
+    "url": "https://github.com/huggingface/trl/pull/9159",
+    "problem": {
+      "text": "Mistral 3 在带环境的 GRPO 或蒸馏训练中首次调用工具时可能崩溃。",
+      "quotes": [
+        "This PR fixes `GRPOTrainer` and `DistillationTrainer` crashing on Mistral 3 (Pixtral) models at the first tool call when training with `environment_factory` on text prompts.",
+        "With environments, each prompt is tokenized on its own, and the tool loop then extends its token ids with the completion and the tool result, so it needs lists. `PixtralProcessor` returns tensors by default, so the first tool call raises a `TypeError`."
+      ]
+    },
+    "method": {
+      "text": "分词时传入 return_tensors=None，使处理器输出可被工具循环扩展的列表。",
+      "quotes": [
+        "Pass `return_tensors=None` to that call too, so every processor returns lists, as the calls without environments already do since #8855."
+      ]
+    },
+    "result": {
+      "text": "作者在 H100、Transformers 5.27.1 上报告新增测试及其他环境和工具测试通过。图像提示仍不在修复范围。",
+      "quotes": [
+        "Checked on an H100 with transformers 5.27.1: the new tests pass, and so do the other environment and tool tests of both trainers.",
+        "Image prompts are out of scope: tool calls on them still fail on Mistral 3, for a different reason."
+      ]
+    },
+    "practice": "分别回放纯文本和带图工具调用轨迹，检查多轮追加后的输入结构。"
+  },
+  "https://github.com/verl-project/verl/pull/8645": {
+    "url": "https://github.com/verl-project/verl/pull/8645",
+    "problem": {
+      "text": "vLLM 的多个 rollout 副本需要复用 KV 缓存。",
+      "quotes": [
+        "Add a Mooncake KV cache pool to the vLLM rollout so rollout replicas in the same Ray job share prefix KV."
+      ]
+    },
+    "method": {
+      "text": "接入 Mooncake 缓存池，同一任务的副本共用主服务地址。",
+      "quotes": [
+        "Add a Mooncake KV cache pool to the vLLM rollout so rollout replicas in the same Ray job share prefix KV.",
+        "The driver starts one `mooncake_master`.",
+        "Later replicas only reuse its address."
+      ]
+    },
+    "result": {
+      "text": "2P2D 配置启用缓存池后，平均步时从 37.24 降到 35.10 分钟，每芯片吞吐由 55.35 升到 63.21 tokens/s。",
+      "quotes": [
+        "| Topology | Step Mean (min) | Generation Mean (min) | Throughput (tokens/s/die) |",
+        "| 2P2D | 37.24 | 29.06 | 55.35 | 0.613 | | | | 2P2D+Pool | 35.10 | 26.50 | 63.21 | 0.567 | -8.8% | -5.7% |"
+      ]
+    },
+    "practice": "在相同前缀重复率下比较缓存池开关，计入休眠、恢复和跨机传输成本。"
+  },
+  "https://github.com/verl-project/verl/pull/9467": {
+    "url": "https://github.com/verl-project/verl/pull/9467",
+    "problem": {
+      "text": "Ascend 910 上，Triton 线性交叉熵的 softcap 计算可能超出统一缓冲区容量。",
+      "quotes": [
+        "Fixes an Ascend 910 Unified Buffer (UB) overflow (`ub overflow, requires 1847296 bits while 1572864 bits available!`) in the Ascend Triton linear cross-entropy kernels (`verl/workers/kernel/linear_cross_entropy/triton/lce_asc.py`) when `softcap` is enabled (`HAS_SOFTCAP=True`) under `triton-ascend>=3.6.0.post3`."
+      ]
+    },
+    "method": {
+      "text": "改用逐元素指数表达式计算缩放后的 tanh，替换原有调用。",
+      "quotes": [
+        "- Added `@triton.jit` helper `_ascend_tanh_scaled_fp32(x, inv_softcap)` computing `2.0 / (1.0 + tl.exp(x * (-2.0 * inv_softcap))) - 1.0`.",
+        "- Replaced all 3 `tl.math.tanh(logits * inv_softcap)` call sites in `lce_asc.py` (`efficient_entropy_kernel_general_mainloop`, `_compute_tile_d_logits`, and `efficient_entropy_backward_kernel_general_d_logits_split_N`) with `_ascend_tanh_scaled_fp32(logits, inv_softcap)`."
+      ]
+    },
+    "result": {
+      "text": "作者在 Ascend 910 的极值扫描中报告，与 FP64 参照的差距在 1 ULP 以内。",
+      "quotes": [
+        "- Standalone FP64 accuracy & extreme-input sweep on Ascend 910: elementwise `_ascend_tanh_scaled_fp32` matches FP64 `tanh` within 1 ULP (`1.19e-7`) across `[-1e6, 1e6]` and saturates cleanly to `±1.0` for large inputs without NaN/Inf; 8/8 end-to-end LCE forward/backward cases (`fp32` normal / saturated / extreme `±1000` / near-zero `1e-4` / `_Total_Fuse_MN`, `bf16` K=1 & K=129, `fp16` K=12) passed against FP64 reference (FP32 max logprob error `3.21e-6`–`2.22e-5`, entropy `3.81e-7`–`3.72e-6`, gradients `1e-10`–`5.46e-5`)."
+      ]
+    },
+    "practice": "为高幅度 logits 和不同 softcap 设置保留精度与编译回归测试。"
+  },
+  "https://github.com/NVIDIA-NeMo/RL/pull/5716": {
+    "url": "https://github.com/NVIDIA-NeMo/RL/pull/5716",
+    "problem": {
+      "text": "SingleController 之前不接受使用 SGLang 的验证任务。",
+      "quotes": [
+        "SingleController rejected validation with SGLang."
+      ]
+    },
+    "method": {
+      "text": "在独立的生成 GPU 上运行 GRPO 验证，用请求级采样配置隔离训练和验证。",
+      "quotes": [
+        "This enables native GRPO validation on separate generation GPUs.",
+        "Both sync and async generation use request-local sampling settings so the next training rollout keeps its original temperature, top-p and top-k."
+      ]
+    },
+    "result": {
+      "text": "第 50 步用 128 个 GSM8K 提示做功能检查，SGLang 答对 111 个，基线答对 108 个。该对照不足以判断后端优劣。",
+      "quotes": [
+        "At steps 0, 10, 20, 30, 40 and 50, we checked the same 128 GSM8K test prompts in the same order with greedy decoding.",
+        "The baseline scored 108/128 at step 50.",
+        "sc5709G3-s42-r2) scored 111/128 at step 50."
+      ]
+    },
+    "practice": "检查验证前后的训练采样参数是否一致，并分开比较不同生成后端。"
+  },
+  "https://github.com/NVIDIA-NeMo/RL/pull/5858": {
+    "url": "https://github.com/NVIDIA-NeMo/RL/pull/5858",
+    "problem": {
+      "text": "训练与验证共享在途提示上限，单个慢请求可能拖延整批验证。",
+      "quotes": [
+        "Single-controller validation shares the training prompt limit and waits for every prompt in a chunk before starting the next chunk.",
+        "Validation with one completion per prompt gets only eight, and one slow response can leave seven slots idle."
+      ]
+    },
+    "method": {
+      "text": "增加独立验证并发配置，批内空闲槽位可及时补充新请求。",
+      "quotes": [
+        "Set `async_rl.max_inflight_val_prompts` to control validation concurrency independently.",
+        "Slots now refill within each batch even with the default limit."
+      ]
+    },
+    "result": {
+      "text": "作者本地运行的相关套件共 426 项测试通过。单次随机评测的分差不足以证明精度收益。",
+      "quotes": [
+        "All 426 tests in the single-controller checkpointing, rollout checkpoint and rollout pump suites passed locally.",
+        "Each row is one stochastic evaluation, so the score differences do not establish an accuracy or convergence change."
+      ]
+    },
+    "practice": "单独扫描验证并发，记录批次尾延迟，固定评测提示和采样配置。"
+  },
+  "https://github.com/NVIDIA-NeMo/RL/pull/5810": {
+    "url": "https://github.com/NVIDIA-NeMo/RL/pull/5810",
+    "problem": {
+      "text": "Transformers 无法解析 Muse Spark 的模型配置，导致 vLLM 工作进程加载受阻。",
+      "quotes": [
+        "Transformers 5.18 cannot resolve `muse_spark` during the vLLM worker's model check."
+      ]
+    },
+    "method": {
+      "text": "在缺少配置时提前注册 MuseSparkConfig，支持 SingleController 的文本 GRPO。",
+      "quotes": [
+        "This PR registers vLLM's `MuseSparkConfig` beforehand when Transformers lacks it.",
+        "feat(automodel): support Muse Spark text GRPO with SingleController"
+      ]
+    },
+    "result": {
+      "text": "作者报告三步运行中，等待与选择 rollout 占总步时的 82.5%。",
+      "quotes": [
+        "Waiting for and selecting rollouts took 82.5% of total step time across the three steps, leaving the 36 training nodes mostly idle."
+      ]
+    },
+    "practice": "先量化采样等待比例，再为新模型分配训练和生成资源。"
+  },
+  "https://github.com/NVIDIA-NeMo/RL/pull/5831": {
+    "url": "https://github.com/NVIDIA-NeMo/RL/pull/5831",
+    "problem": {
+      "text": "环境服务返回失败类型却没有奖励时，失败样本可能被当成零奖励样本参与训练。",
+      "quotes": [
+        "NeMo-Gym's Environment Server `single_agent_turn_legacy` answers a failed episode of a flat row with a flat reply that holds no `reward`.",
+        "Such a failed episode therefore went on as a row that ran.",
+        "With token capture, outside forest training, it took the reward 0 and could train with it."
+      ]
+    },
+    "method": {
+      "text": "将这类响应明确标记为失败回合。",
+      "quotes": [
+        "fix(nemo-gym): read a failure class without a reward as a failed episode"
+      ]
+    },
+    "result": {
+      "text": "作者报告失败处理模块的 98 项单元测试通过。",
+      "quotes": [
+        "- `pytest --noconftest tests/unit/experience/test_failures.py`: 98 passed."
+      ]
+    },
+    "practice": "把基础设施失败率和任务零分率拆开监控，避免把服务异常当成策略反馈。"
+  },
+  "https://github.com/skyrl-project/SkyRL/pull/2899": {
+    "url": "https://github.com/skyrl-project/SkyRL/pull/2899",
+    "problem": {
+      "text": "全异步与常规训练器之间的吞吐指标口径需要对齐。",
+      "quotes": [
+        "It makes the fully async trainer log the same per-step throughput metrics as the synchronous trainer, and it adds min and max turn counts to harbor_skycap's rollout metrics."
+      ]
+    },
+    "method": {
+      "text": "按步记录每卡 token 吞吐和生成结果后处理时间，补充每次试验的轮次范围。",
+      "quotes": [
+        "TLDR: `FullyAsyncRayPPOTrainer` now logs `trainer/tokens_per_second_per_gpu`, `timing/postprocess_generator_output` and `trainer/total_training_steps`.",
+        "[train][skycap] Throughput metric parity for the fully async trainer; min/max turns per trial in harbor_skycap"
+      ]
+    },
+    "result": {
+      "text": "作者报告训练测试集中有 1537 项通过，另有跳过和未选中的用例。",
+      "quotes": [
+        "| tests/train | `PYTHONPATH=. uv run --isolated --extra skyrl-train --extra dev --with torch --with \"transformers==5.16.1\" pytest --noconftest -p tests.train.sft.conftest tests/train/ -m \"not vllm\" --ignore=tests/train/algorithms/test_dapo_overlong_punishment.py` | 1537 passed, 1 skipped, 2 deselected |"
+      ]
+    },
+    "practice": "比较同步和异步配置时，同时记录轮数分布，避免把工作负载变化误当成加速。"
+  },
+  "https://github.com/radixark/miles/pull/5474": {
+    "url": "https://github.com/radixark/miles/pull/5474",
+    "problem": {
+      "text": "ServerCell 初始化重试时，已被修改的权重可能覆盖原始快照。",
+      "quotes": [
+        "Engine and controller logs showed that the failing engine's baseline snapshot had been overwritten with already-scrambled weights during an initialization retry:"
+      ]
+    },
+    "method": {
+      "text": "在快照调用成功后立即设置标记，避免后续重试重新拍快照。",
+      "quotes": [
+        "fix(rollout): avoid re-snapshotting weights when ServerCell initialization retries",
+        "The flag covers this too, since it is set immediately after the `snapshot` call returns."
+      ]
+    },
+    "result": null,
+    "practice": "在权重重置后模拟断连，检查重试前后的基线快照哈希。"
+  },
+  "https://github.com/huggingface/trl/pull/8928": {
+    "url": "https://github.com/huggingface/trl/pull/8928",
+    "problem": {
+      "text": "混合图文数据可能形成纯文本微批，向视觉塔传入空 pixel_values 会崩溃。",
+      "quotes": [
+        "With a dataset that mixes text-only and image prompts, a micro-batch can end up with only text-only rows.",
+        "GRPO, RLOO and Distillation then pass an empty `pixel_values` to the vision tower, which crashes (`torch.cat(): expected a non-empty list of Tensors` in Qwen2.5-VL)."
+      ]
+    },
+    "method": {
+      "text": "纯文本微批不再传递图像输入，修复 GRPO、RLOO 和蒸馏路径。",
+      "quotes": [
+        "Such micro-batches now get no image inputs.",
+        "Fix GRPO, RLOO and Distillation on VLM micro-batches with no image"
+      ]
+    },
+    "result": null,
+    "practice": "用图文混合批做梯度累积回归，特意安排连续纯文本微批。"
+  },
+  "https://github.com/NVIDIA-NeMo/RL/pull/5784": {
+    "url": "https://github.com/NVIDIA-NeMo/RL/pull/5784",
+    "problem": {
+      "text": "AutoModel 的 SingleController GRPO 原先拒绝 LoRA 训练。",
+      "quotes": [
+        "AutoModel SingleController GRPO previously rejected LoRA, so users had to update the full model."
+      ]
+    },
+    "method": {
+      "text": "启用适配器训练，在分片方式一致时，各 rank 用 FP32 合并本地专家权重。",
+      "quotes": [
+        "This PR enables adapter-only training for full-batch and streaming GRPO with context parallelism.",
+        "When the base weights and both LoRA factors share the same expert sharding, each rank merges its local experts in FP32 before the all-gather."
+      ]
+    },
+    "result": {
+      "text": "作者报告端到端任务完成 20/20 次更新，7/7 项指标及检查点检查通过。",
+      "quotes": [
+        "**The end-to-end nightly at [`6f9b198da`](https://github.com/NVIDIA-NeMo/RL/commit/6f9b198dab2d29de579dd1f7c541f45915ee4682) completed 20/20 updates and passed 7/7 metric checks and the checkpoint checks.**"
+      ]
+    },
+    "practice": "核对合并前后的策略输出，特别是专家分片与断点恢复组合。"
+  },
+  "https://github.com/areal-project/AReaL/pull/1971": {
+    "url": "https://github.com/areal-project/AReaL/pull/1971",
+    "problem": {
+      "text": "逐 token 的 GAE 会让早期 token 累积后续 KL 惩罚。",
+      "quotes": [
+        "With token-level GAE, each early token can accumulate KL penalties from the rest of a long response."
+      ]
+    },
+    "method": {
+      "text": "把参考策略 KL 直接加到 actor 损失，保留任务优势值。",
+      "quotes": [
+        "This PR lets users apply reference KL directly to the actor loss, leaving task advantages unchanged.",
+        "Keep `ref` configured, set `actor.kl_ctl: 0.0`, and choose one path."
+      ]
+    },
+    "result": {
+      "text": "作者报告相关 PPO 与 MOPD 单元测试在 CPU 上通过，未据此推断训练收益。",
+      "quotes": [
+        "Related PPO/MOPD unit tests also pass locally on CPU:"
+      ]
+    },
+    "practice": "切换前关掉原有奖励端 KL，防止重复惩罚。对比优势随序列位置的变化。"
+  },
+  "https://github.com/NVIDIA-NeMo/RL/pull/5644": {
+    "url": "https://github.com/NVIDIA-NeMo/RL/pull/5644",
+    "problem": {
+      "text": "AutoModel SingleController 原先拒绝 GRPO 动态采样。",
+      "quotes": [
+        "AutoModel SingleController rejected `grpo.use_dynamic_sampling=true` even though the controller could already filter and replace prompt groups."
+      ]
+    },
+    "method": {
+      "text": "支持文本 GRPO 的 DAPO，覆盖整批、流式和动态微批。跳步时丢弃累积梯度。",
+      "quotes": [
+        "This PR enables DAPO for text GRPO with full-batch or streaming dispatch, fixed or dynamic microbatches, and context parallelism.",
+        "A skipped step discards accumulated gradients without updating the optimizer."
+      ]
+    },
+    "result": {
+      "text": "回放已保存的 TensorBoard 数据时，15 项驱动检查通过。",
+      "quotes": [
+        "All 15 driver checks passed on replay of the saved TensorBoard data."
+      ]
+    },
+    "practice": "追踪有效样本率、跳步比例与每次优化器更新的有效 token 数。"
+  },
+  "https://github.com/verl-project/verl/pull/9208": {
+    "url": "https://github.com/verl-project/verl/pull/9208",
+    "problem": {
+      "text": "vLLM 更换采样器后，actor 与 rollout 的对数概率不再逐位一致。",
+      "quotes": [
+        "Follow-up to #8026. `logprobs_from_logits(batch_invariant=True)` computes fp32 logits / temperature, fp32 `log_softmax`, gather.",
+        "That is the formula of `vllm/v1/sample/sampler.py`, which vLLM 0.34.0 removed.",
+        "The sampler left (`vllm/v1/worker/gpu/sample/`) is not bitwise equal to it, so on the vLLM that main pins (0.35.0) the actor's log-probs no longer equal the rollout's:"
+      ]
+    },
+    "method": {
+      "text": "对齐新采样器的批次无关计算，包括按温度倒数相乘的运算顺序。",
+      "quotes": [
+        "[fsdp, training_utils, doc, tests] fix: batch_invariant log-probs match the vLLM 0.34+ sampler",
+        "With a temperature, it scales an fp32 copy with its temperature kernel, which equals `x * (1 / T)` on every element (0 of 622M differ) and differs from `x / T` on 9.5%–23.7% of them for T in {0.3, 0.6, 0.7, 1.3}."
+      ]
+    },
+    "result": {
+      "text": "作者列出的三组对照均由 5 项失败、2 项通过变为 7 项通过。",
+      "quotes": [
+        "| main | 5 failed, 2 passed | 5 failed, 2 passed | 5 failed, 2 passed | 16 passed |",
+        "| this PR | 7 passed | 7 passed | 7 passed | 16 passed |"
+      ]
+    },
+    "practice": "升级推理后端时，在不同温度下逐 token 比对同权重的两端 log-prob。"
+  },
+  "https://github.com/NVIDIA-NeMo/RL/pull/5300": {
+    "url": "https://github.com/NVIDIA-NeMo/RL/pull/5300",
+    "problem": {
+      "text": "双数据源 GRPO 的训练步与检查点恢复需要协调数据迭代状态。",
+      "quotes": [
+        "Enable step-bounded SingleController GRPO training with two data sources and resumable per-task dataloader cursors."
+      ]
+    },
+    "method": {
+      "text": "使用多加载器封装两个任务加载器，到消费数据时才构建迭代器。",
+      "quotes": [
+        "Setup builds two task loaders through the existing `MultipleDataloaderWrapper` and defers iterator creation until consumption."
+      ]
+    },
+    "result": {
+      "text": "作者在 CPU 上运行的 41 项针对性测试全部通过，无跳过。",
+      "quotes": [
+        "- CPU (Slurm `1024880`): 41 targeted tests passed, 0 skipped across `tests/unit/data/test_multiple_dataloader.py`, `tests/unit/single_controller/test_setup.py`, and `tests/unit/single_controller/test_checkpointing.py`; Ruff lint/format and Bash syntax passed."
+      ]
+    },
+    "practice": "恢复训练后核对两个数据源各自的样本游标和混合比例。"
+  },
+  "https://github.com/NVIDIA/Megatron-LM/pull/10291": {
+    "url": "https://github.com/NVIDIA/Megatron-LM/pull/10291",
+    "problem": {
+      "text": "DSA 与 GQA 组合训练需要支持张量并行和序列并行。",
+      "quotes": [
+        "Enable tensor + sequence parallelism (`sequence_parallel=True`) for DSA-over-GQA training and no-grad eval across all backends (`min-memory-triton`, `min-memory-torch`, and `reference`), complementing dynamic-batching inference SP support from #9691."
+      ]
+    },
+    "method": {
+      "text": "反向传播只保存序列分片后的隐藏状态，并修正索引器计算旋转位置编码所用的序列长度。",
+      "quotes": [
+        "- Keep only the SP-sharded `[S // TP, B, H]` `hidden_states` in `ctx.save_for_backward(...)` so activation memory savings from SP are preserved across the forward/backward boundary.",
+        "- Compute full TP sequence length (`q.size(0) * cp_size`) in `SimplifiedDSGQAIndexer._apply_rope` after `forward_qk` gathers SP shards instead of letting `get_rotary_seq_len` multiply by `tp_size` a second time."
+      ]
+    },
+    "result": {
+      "text": "在 GB200 上通过 8 项并行对照测试，覆盖动态推理和训练。",
+      "quotes": [
+        "Verified on GB200:",
+        "8 passed: eager & CUDA-graph dynamic inference TP2+SP vs TP1, plus all 5 training SP vs non-SP backend cases and TP2+SP vs TP1 training"
+      ]
+    },
+    "practice": "按不同并行度核对位置编码与激活峰值。"
+  },
+  "https://github.com/NVIDIA-NeMo/RL/pull/5817": {
+    "url": "https://github.com/NVIDIA-NeMo/RL/pull/5817",
+    "problem": {
+      "text": "生成在思考段中截断时，闭合标记可能丢失或计入下一轮，导致奖励被清零。",
+      "quotes": [
+        "A model can reach its output limit inside a thinking block.",
+        "Replacing the rendered history with the sampled token IDs could drop that close.",
+        "Even when it survived, the reward checker could charge it to the next turn and zero an earned reward."
+      ]
+    },
+    "method": {
+      "text": "在渲染边界一致时保留闭合标记，同时计入上下文预算和图像偏移。",
+      "quotes": [
+        "It keeps the missing close only when the last sampled turn still has an open block and both renders place the close immediately before the same backend turn-end token.",
+        "The close stays in the prompt and counts toward the context budget and image offsets."
+      ]
+    },
+    "result": {
+      "text": "作者报告较早的单节点原生 vLLM 采样端到端检查中，42 个回合全部通过。",
+      "quotes": [
+        "**Earlier rollout-only E2E at b85487b.** All 42 episodes passed on one node with native vLLM."
+      ]
+    },
+    "practice": "把在思考段中途触发长度上限的样本加入多轮奖励测试。"
+  },
+  "https://github.com/NVIDIA/Megatron-LM/pull/10303": {
+    "url": "https://github.com/NVIDIA/Megatron-LM/pull/10303",
+    "problem": {
+      "text": "专家并行与多 token 预测并用时，通信顺序不一致会造成动态推理死锁。",
+      "quotes": [
+        "Fixes a deadlock in dynamic inference with expert parallelism, MTP speculative decoding and async scheduling.",
+        "Every EP rank must issue its collectives in the same order."
+      ]
+    },
+    "method": {
+      "text": "将异步专家并行的占位与启动 MTP 步骤提前到上下文初始化前。",
+      "quotes": [
+        "Inference: run async EP dummy and primer MTP before context init (fixes EP + MTP + token-capacity deadlock)"
+      ]
+    },
+    "result": {
+      "text": "作者报告 28 项 EP MTP 引擎测试通过。",
+      "quotes": [
+        "- EP MTP engine tests: 28 passed;"
+      ]
+    },
+    "practice": "在部分 rank 空闲且达到 token 容量限制时检查集合通信顺序。"
+  },
+  "https://github.com/NVIDIA-NeMo/RL/pull/5519": {
+    "url": "https://github.com/NVIDIA-NeMo/RL/pull/5519",
+    "problem": {
+      "text": "Forest 的逻辑样本需要支持 Reinforce++ 基线白化。",
+      "quotes": [
+        "feat(algorithms): support Reinforce++ baseline whitening on Forest owners"
+      ]
+    },
+    "method": {
+      "text": "复用已有优势估计器，并按逻辑样本传入有效动作 token 数。",
+      "quotes": [
+        "1. **Reuse `ReinforcePlusPlusAdvantageEstimator` for Forest logical owners** (`logical_advantage.py`, `advantage_stage.py`, `config.py`, `advantage_estimator.py`, `docs/guides/context-compaction.md`, `docs/guides/grpo.md`)",
+        "- Adds `LogicalOwnerBatch.action_token_counts(action_mask)` and passes the per-owner eligible action-token counts as `normalization_mask` to `ReinforcePlusPlusAdvantageEstimator.compute_advantage`, while keeping `valid_mask=owner_participation` for per-prompt baseline estimation and zeroing filtered owners via `owner_batch.valid_mask`."
+      ]
+    },
+    "result": {
+      "text": "作者报告 288 项测试通过，另列出仅 GPU 可运行的用例。",
+      "quotes": [
+        "- `pytest tests/unit/algorithms/test_advantage_estimator.py tests/unit/algorithms/test_loss_functions.py tests/unit/single_controller/test_logical_advantage.py`: **288 passed**, 47 GPU-only skipped."
+      ]
+    },
+    "practice": "检查全局批次统计量和分支长度对优势白化的影响。"
+  },
+  "https://github.com/huggingface/trl/pull/9093": {
+    "url": "https://github.com/huggingface/trl/pull/9093",
+    "problem": {
+      "text": "部分 LoRA 初始化会修改基座权重，关闭适配器无法还原初始参考策略，训练仍能无报错运行。",
+      "quotes": [
+        "These inits change the base weights when the adapter is created, so the base model with adapters disabled is not the initial model.",
+        "Training then runs against a wrong reference, without any error."
+      ]
+    },
+    "method": {
+      "text": "对这类初始化保留冻结的参考副本，并兼容初始化参数的大小写。",
+      "quotes": [
+        "Keep the frozen copy for these inits too, and ignore the case of `init_lora_weights`, as PEFT does for OLoRA.",
+        "- Add CorDA, ASTRA, LoRA-GA and LoftQ to the inits that need a frozen reference adapter in DPO, GRPO, KTO and RLOO, and make the check case-insensitive"
+      ]
+    },
+    "result": null,
+    "practice": "初始化后立即比较参考策略与原始模型的 logits，防止 KL 基线漂移。"
+  },
+  "https://github.com/huggingface/trl/pull/8917": {
+    "url": "https://github.com/huggingface/trl/pull/8917",
+    "problem": {
+      "text": "Blackwell 上特定注意力形状的反向传播可能产生 NaN，影响左填充提示的训练。",
+      "quotes": [
+        "Disable cuDNN attention in GRPO, RLOO and Distillation for head_dim 256 models on Blackwell GPUs, whose backward returns NaN for left-padded prompts",
+        "On Blackwell GPUs (B200, B300) with PyTorch 2.14 and 2.15, SDPA uses cuDNN by default, and its backward returns NaN query gradients for fully masked rows at head_dim 256."
+      ]
+    },
+    "method": {
+      "text": "为受影响的训练器和 head_dim 256 配置禁用 cuDNN 注意力。",
+      "quotes": [
+        "This PR disables cuDNN attention in `GRPOTrainer`, `RLOOTrainer` and `DistillationTrainer` for head_dim 256 models under `sdpa` on Blackwell GPUs, so left-padded prompts no longer give NaN gradients."
+      ]
+    },
+    "result": {
+      "text": "作者在 B300 上筛选不使用 vLLM 的训练用例，报告 293 项通过。",
+      "quotes": [
+        "- B300 (torch 2.14.1+cu130, transformers main), `-k \"test_train and not vllm\"` on the three test files: 293 passed, including the Gemma 4 VLM tests."
+      ]
+    },
+    "practice": "对目标 GPU 分别跑左右填充的前向和反向有限值检查。"
+  },
+  "https://github.com/areal-project/AReaL/pull/2137": {
+    "url": "https://github.com/areal-project/AReaL/pull/2137",
+    "problem": {
+      "text": "延迟奖励写入和后台请求可能使故障恢复后的奖励关联到错误响应。",
+      "quotes": [
+        "A background request or a delayed reward write can change which response receives the task score.",
+        "During failure recovery, this can leave the original response with a positive training reward or include unrelated tokens in the trajectory."
+      ]
+    },
+    "method": {
+      "text": "收到最终标量分数或会话结束时固定任务归属，重试和延迟写入沿用同一响应。",
+      "quotes": [
+        "The proxy now fixes task membership when it receives the final scalar score or the session ends, whichever happens first.",
+        "Delayed writes and retries use the same response."
+      ]
+    },
+    "result": null,
+    "practice": "模拟代理恢复与重复发奖，核查每条训练样本的响应 ID。"
+  },
+  "https://github.com/huggingface/trl/pull/8888": {
+    "url": "https://github.com/huggingface/trl/pull/8888",
+    "problem": {
+      "text": "AsyncGRPO 使用模型 ID 加载时，自定义注意力参数会与树注意力参数重复。",
+      "quotes": [
+        "Passing `attn_implementation` in `model_init_kwargs` with a model ID crashes `AsyncGRPOTrainer` before training starts:",
+        "The trainer passes `attn_implementation=TREE_ATTENTION` and `**model_init_kwargs` to the same call."
+      ]
+    },
+    "method": {
+      "text": "加载前从初始化参数的副本中移除冲突项，保留训练器需要的树注意力。",
+      "quotes": [
+        "The trainer drops `attn_implementation` from its copy of `model_init_kwargs` before loading the model.",
+        "AsyncGRPO packs samples into prefix trees and needs tree attention, so no other backend can be honored here."
+      ]
+    },
+    "result": {
+      "text": "PR 描述中的回归用例在原分支报 TypeError，应用修复后通过。",
+      "quotes": [
+        "It fails on main with the `TypeError` above and passes with this change."
+      ]
+    },
+    "practice": "跨训练器复用初始化配置时，确认实际启用的注意力后端。"
+  },
+  "https://github.com/radixark/miles/pull/5061": {
+    "url": "https://github.com/radixark/miles/pull/5061",
+    "problem": {
+      "text": "不同 rollout 的样本量会变化，训练侧需要控制每轮优化器更新次数。",
+      "quotes": [
+        "With it, every rollout trains N optimizer steps, even when",
+        "rollouts have different sample counts."
+      ]
+    },
+    "method": {
+      "text": "加入 dynamic-global-batch-steps 参数，让每轮 rollout 按指定步数训练。",
+      "quotes": [
+        "The PR adds one flag, `--dynamic-global-batch-steps N`.",
+        "With it, every rollout trains N optimizer steps, even when",
+        "rollouts have different sample counts."
+      ]
+    },
+    "result": {
+      "text": "作者报告 31 项新增用例均通过。本地仍有 12 项失败，在主分支也能复现。",
+      "quotes": [
+        "The 31 extra are this PR's new cases, and all 31 pass",
+        "12 tests fail in this local setup, and the same 12 fail there on `main` alone"
+      ]
+    },
+    "practice": "同步记录每步 token 数与优化器步数，重新核对学习率调度。"
+  },
+  "https://github.com/radixark/miles/pull/5088": {
+    "url": "https://github.com/radixark/miles/pull/5088",
+    "problem": {
+      "text": "采样执行器退出时后台写入尚未结束，可能丢失训练和评测日志。",
+      "quotes": [
+        "The rollout executor logs rollout and eval rows to the run's W&B run as a secondary writer (`init_tracking(args, primary=False)`).",
+        "W&B uploads those rows in the background, and `RolloutExecutor.dispose()` never finished the writer, so whatever was still queued when the driver killed the actor never reached W&B."
+      ]
+    },
+    "method": {
+      "text": "释放执行器时先结束追踪写入，再执行可能抛错的清理操作。",
+      "quotes": [
+        "- `RolloutExecutor.dispose()` calls `finish_tracking()` first, before teardown steps that can raise (the CI metric check, the output store sweep)."
+      ]
+    },
+    "result": {
+      "text": "作者报告追踪工具与采样执行器初始化相关测试通过 50 项。",
+      "quotes": [
+        "pytest tests/fast/utils/tracking_utils tests/fast/ray/rollout/test_rollout_executor_init.py # 50 passed"
+      ]
+    },
+    "practice": "在主动停止和异常退出后对照最后一个完成的 rollout 与日志步数。"
+  },
+  "https://github.com/NVIDIA-NeMo/RL/pull/5679": {
+    "url": "https://github.com/NVIDIA-NeMo/RL/pull/5679",
+    "problem": {
+      "text": "GLM-5.3-Flash 的部分 FP32 张量同步到 vLLM 时转换成 BF16，损失精度。",
+      "quotes": [
+        "GLM-5.3-Flash uses FP32 base and scale parameters for its attention and FFN hyper-connections (mHC).",
+        "Casting them to BF16 during policy-to-vLLM refit loses precision."
+      ]
+    },
+    "method": {
+      "text": "在权重更新数据和元数据中保留四个张量原有的 FP32 类型。",
+      "quotes": [
+        "AutoModel now preserves the source FP32 dtype for all four tensors in the refit payload and metadata."
+      ]
+    },
+    "result": {
+      "text": "作者报告四项权重更新类型与元数据用例及训练配方结构检查在本地通过。",
+      "quotes": [
+        "Local tests passed for all four [mHC refit dtype and metadata cases]",
+        "and the recipe schema."
+      ]
+    },
+    "practice": "检查同步前后的参数类型，再比较训练端和生成端的 token 概率。"
+  },
+  "https://github.com/THUDM/slime/pull/2661": {
+    "url": "https://github.com/THUDM/slime/pull/2661",
+    "problem": {
+      "text": "有些 rollout 实验需要在出现 EOS 后继续采样。",
+      "quotes": [
+        "Add the `--rollout-ignore-eos` argument and pass it to the SGLang generation interface."
+      ]
+    },
+    "method": {
+      "text": "新增 rollout-ignore-eos 开关，启用后可继续生成至最大回复长度。",
+      "quotes": [
+        "Add the `--rollout-ignore-eos` argument and pass it to the SGLang generation interface.",
+        "When enabled, rollout ignores the EOS token and continues generating up to `--rollout-max-response-len`."
+      ]
+    },
+    "result": {
+      "text": "作者报告新增的 4 项单元测试通过。",
+      "quotes": [
+        "Added and passed 4 unit tests covering:"
+      ]
+    },
+    "practice": "比较开启前后的截断比例、有效奖励和每批生成成本，防止长度偏差。"
+  },
+  "https://github.com/radixark/miles/pull/5400": {
+    "url": "https://github.com/radixark/miles/pull/5400",
+    "problem": {
+      "text": "GPT-OSS 在 TPU 的 TorchTitan 后端训练受阻，涉及 MoE 权重同步。",
+      "quotes": [
+        "Training GPT-OSS (20B / 120B) on TPU with the TorchTitan backend currently hits four blockers:",
+        "2. **Shared-slice ICI weight sync fails on GPT-OSS MoE**: `hf_weight_iterator.py` assert-fails on GPT-OSS's transposed `[E, D, 2F]` expert layout and on `Shard(0)` DTensor `gate_up_proj_bias` / `down_proj_bias` (and a shape heuristic would misclassify square `[E, 2880, 2880]` `down_proj`)."
+      ]
+    },
+    "method": {
+      "text": "补充 attention sink 与跨芯片互联权重同步支持。",
+      "quotes": [
+        "[TPU] Support GPT-OSS TorchTitan training, attention sinks, and ICI weight sync"
+      ]
+    },
+    "result": {
+      "text": "PR 报告提交前静态检查通过，不能据此判断训练性能。",
+      "quotes": [
+        "- All pre-commit hooks (`ruff`, `autoflake`, `isort`, `black`, `config-attribute-access`) passed."
+      ]
+    },
+    "practice": "先在小规模分片环境逐层核对 MoE 权重，再放大 TPU 规模。"
+  },
+  "https://github.com/NVIDIA-NeMo/RL/pull/5783": {
+    "url": "https://github.com/NVIDIA-NeMo/RL/pull/5783",
+    "problem": {
+      "text": "Flint 模型注册前就触发模型族检查，生成进程无法启动。",
+      "quotes": [
+        "The rollout worker checks the model family before vLLM can register `flint`, so startup fails before engine initialization."
+      ]
+    },
+    "method": {
+      "text": "接入 AutoModel 和 vLLM 的 Flint 支持，使其可用于 SingleController GRPO。",
+      "quotes": [
+        "With native Flint support already in AutoModel (`d6e2dcdac`) and vLLM (`0.33.0`), this PR adds SingleController GRPO support without changing dependency pins:",
+        "feat(automodel): add Flint SingleController GRPO support"
+      ]
+    },
+    "result": {
+      "text": "作者的日志检查显示训练损失覆盖第 1 至第 3 步。",
+      "quotes": [
+        "| PASS | `set(data[\"train/loss\"]) == {\"1\", \"2\", \"3\"}` | Steps 1–3 |"
+      ]
+    },
+    "practice": "升级依赖时核对 Flint 注册顺序，分别验证内置和外部生成环境。"
+  },
+  "https://github.com/areal-project/AReaL/pull/2159": {
+    "url": "https://github.com/areal-project/AReaL/pull/2159",
+    "problem": {
+      "text": "客户端与 SGLang 的可用上下文预算不一致，长提示可能在解码前被拒绝。",
+      "quotes": [
+        "AReaL could request the full remaining context even when SGLang counted EAGLE draft slots against that window.",
+        "SGLang then rejected the request before decoding."
+      ]
+    },
+    "method": {
+      "text": "调用生成前按服务端口径统一计算上下文窗口，提示耗尽预算时提前拒绝。",
+      "quotes": [
+        "Chat Completions and Responses resolve the same usable context as the serving engine before calling `agenerate()`.",
+        "If the prompt exhausts that window, the client removes only the pending interaction and rejects the request before dispatch."
+      ]
+    },
+    "result": {
+      "text": "作者报告 1202 项测试通过，另有跳过或排除的用例。",
+      "quotes": [
+        "- 1202 passed, one skipped for the pending trajectory export schema migration and one slow SGLang integration test deselected."
+      ]
+    },
+    "practice": "对相同的边界长度样本，在 SGLang 和 vLLM 上比较剩余可生成长度。"
+  },
+  "https://github.com/NVIDIA-NeMo/RL/pull/5589": {
+    "url": "https://github.com/NVIDIA-NeMo/RL/pull/5589",
+    "problem": {
+      "text": "温度不为默认值时，流水线中间状态和 TRT-LLM 的采样后对数概率都可能处理错误。",
+      "quotes": [
+        "Fixes two bugs that trigger whenever RL training runs with `temperature != 1.0` (or `top_k`/`top_p` filtering):",
+        "When `pipeline_model_parallel_size > 1` and `temperature != 1.0`, non-last pipeline stages output inter-stage hidden states (or custom PP payloads) rather than vocabulary logits, silently corrupting the residual stream across stage boundaries or crashing on structured PP payloads.",
+        "2. **TRT-LLM returns raw unscaled logprobs under temperature / top-k / top-p sampling (`config.py`, `trtllm_worker_async.py`, `trtllm_http_server.py`)**: TensorRT-LLM's `SamplingParams.logprobs_mode` defaults to `LogprobMode.RAW` (excluding `temperature`, `top_k`, and `top_p`), while the trainer computes logprobs after applying `TrainingSamplingParams`."
+      ]
+    },
+    "method": {
+      "text": "限制流水线温度缩放的位置，并返回考虑采样变换后的对数概率。",
+      "quotes": [
+        "fix: guard PP temperature scaling and return processed TRT-LLM logprobs"
+      ]
+    },
+    "result": {
+      "text": "作者在 GB300 上报告流水线保护逻辑的 3 项参数化测试通过。",
+      "quotes": [
+        "- Unit tests on GB300 (job 2789719): `test_train.py` parametrized PP guard cases (3 passed), `test_trtllm_worker_async.py` + `test_trtllm_http_server.py` (36 passed + direct worker sampling-param assertions)."
+      ]
+    },
+    "practice": "同时改变温度、top-k 和 top-p，比对采样分布与训练侧重算结果。"
+  },
+  "https://github.com/areal-project/AReaL/pull/2160": {
+    "url": "https://github.com/areal-project/AReaL/pull/2160",
+    "problem": {
+      "text": "普通 PPO 中复用训练端 log-prob 会替换固定分母，还可能减少实际微批数。",
+      "quotes": [
+        "In ordinary PPO, `reuse_train_logp` replaced the fixed denominator with the current training logprob.",
+        "It also reduced four requested minibatches to one."
+      ]
+    },
+    "method": {
+      "text": "仅解耦 PPO 复用训练对数概率，常规模式保留预先计算的概率和微批数。",
+      "quotes": [
+        "fix(trainer): limit training logprob reuse to decoupled PPO",
+        "Keep the actor's prepared logprobs and minibatch count when `use_decoupled_loss=False`."
+      ]
+    },
+    "result": {
+      "text": "作者报告扩展后的 CPU 测试通过 495 项，覆盖双进程 Gloo。",
+      "quotes": [
+        "The expanded CPU suite passed 495 tests, including two-process Gloo coverage."
+      ]
+    },
+    "practice": "检查同一轮 PPO 多次更新时旧策略分母是否保持不变。"
+  },
+  "https://github.com/areal-project/AReaL/pull/2073": {
+    "url": "https://github.com/areal-project/AReaL/pull/2073",
+    "problem": {
+      "text": "路由响应丢失后，客户端无法判断请求是否已经占用后端资源。",
+      "quotes": [
+        "Reconcile a lost route response before any backend generation starts."
+      ]
+    },
+    "method": {
+      "text": "生成前核对请求状态，路由器按请求 ID 释放对应租约且只释放一次。",
+      "quotes": [
+        "A protected Router endpoint retires the request ID and releases a matching lease exactly once."
+      ]
+    },
+    "result": {
+      "text": "作者报告 47 项后端路由测试通过。",
+      "quotes": [
+        "- `pytest -q tests/v2/inference_service/test_backend_router.py` passed (47 tests)."
+      ]
+    },
+    "practice": "在路由响应丢失后重试，检查活动租约与重复生成数。"
+  },
+  "https://github.com/areal-project/AReaL/pull/2075": {
+    "url": "https://github.com/areal-project/AReaL/pull/2075",
+    "problem": {
+      "text": "向后端发送请求前的连接失败可能留下已分配租约。",
+      "quotes": [
+        "Release the lease if backend connection establishment fails before a routed generation request can be sent."
+      ]
+    },
+    "method": {
+      "text": "确认连接建立失败时释放租约，同时禁止重定向引起错误归类。",
+      "quotes": [
+        "Release the lease if backend connection establishment fails before a routed generation request can be sent.",
+        "Routed requests reject redirects so a connection failure after a redirect cannot be mistaken for a pre-send failure."
+      ]
+    },
+    "result": {
+      "text": "作者报告 42 项后端路由测试通过。",
+      "quotes": [
+        "- `pytest -q tests/v2/inference_service/test_backend_router.py` passed (42 tests)."
+      ]
+    },
+    "practice": "分开注入连接失败和发送后超时，验证重试不会重复提交。"
+  },
+  "https://github.com/areal-project/AReaL/pull/2100": {
+    "url": "https://github.com/areal-project/AReaL/pull/2100",
+    "problem": {
+      "text": "分布式 PPO 和蒸馏中的归一化通信组与掩码运算存在错误，零乘负无穷仍会产生 NaN。",
+      "quotes": [
+        "Fixes three distributed normalization and masked non-finite log-probability bugs in the PPO / distillation pipeline:",
+        "3. **Pre-mask log-probabilities with `torch.where` before arithmetic:** Avoid `0.0 * (-inf) = NaN` when `teacher_logp`, `ref_logp`, `prox_logp`, or rollout `logprobs` contain non-finite values on masked tokens (`loss_mask == 0`, e.g., prompt tokens), preventing `NaN` losses/gradients in KDRL joint distillation, `NaN` gradients in pure OPD with SAPO/CISPO, and `NaN` derived logprobs/KL rewards in `AdvantagePipeline` and `_prepare_mopd_batch`."
+      ]
+    },
+    "method": {
+      "text": "显式传入数据并行组，在算术运算之前通过 torch.where 屏蔽无效对数概率。",
+      "quotes": [
+        "1. **Pass `engine.data_parallel_group` to batch-level reward and advantage normalizers:** Add `reduce_group` to `AdvantageInputs`, populate it from `engine.data_parallel_group` in `PPOActor._compute_advantages`, and forward it to `normalize_rollout_rewards`, `reward_norm`, and `adv_norm` so batch statistics are not duplicated `TP * CP * PP` times across model-parallel replicas (which distorted `mean_leave1out=True` and `std_unbiased=True`).",
+        "3. **Pre-mask log-probabilities with `torch.where` before arithmetic:** Avoid `0.0 * (-inf) = NaN` when `teacher_logp`, `ref_logp`, `prox_logp`, or rollout `logprobs` contain non-finite values on masked tokens (`loss_mask == 0`, e.g., prompt tokens), preventing `NaN` losses/gradients in KDRL joint distillation, `NaN` gradients in pure OPD with SAPO/CISPO, and `NaN` derived logprobs/KL rewards in `AdvantagePipeline` and `_prepare_mopd_batch`."
+      ]
+    },
+    "result": null,
+    "practice": "在混合并行配置下核对跨卡均值和方差，并用非有限掩码输入测梯度。"
+  },
+  "https://github.com/areal-project/AReaL/pull/2062": {
+    "url": "https://github.com/areal-project/AReaL/pull/2062",
+    "problem": {
+      "text": "奖励整形后仍需要追踪原始任务分数，便于区分训练目标和实际表现。",
+      "quotes": [
+        "Preserve original task scores for training diagnostics when a custom outcome stage changes rewards."
+      ]
+    },
+    "method": {
+      "text": "保存原始分数，并统一奖励归一化与自定义结果阶段的样本索引解析。",
+      "quotes": [
+        "fix(trainer): preserve raw task scores during reward shaping",
+        "Share logical rollout reference and row-index resolution between reward normalization and custom outcome stages."
+      ]
+    },
+    "result": null,
+    "practice": "同时绘制任务原分与整形后奖励，排查奖励上升而任务停滞的情况。"
+  },
+  "https://github.com/areal-project/AReaL/pull/1947": {
+    "url": "https://github.com/areal-project/AReaL/pull/1947",
+    "problem": {
+      "text": "截断轨迹保留终局奖励时，GAE 可能再次叠加末端价值，影响 critic 目标。",
+      "quotes": [
+        "- **Problem:** Under the default `actor.mask_no_eos_with_zero=False`, `AdvantagePipeline.__call__` (`areal/trainer/ppo/advantage.py`) keeps the graded terminal `reward_score` on length-truncated trajectories, but still passes `seq_no_eos_mask=seq_truncated_mask` into GAE.",
+        "Both token- and turn-level GAE then add `discount * V(s_T)` on top of that terminal reward, causing critic targets to regress onto `R + V(s_T)` and reducing or canceling the negative advantage on truncated zero-reward answers."
+      ]
+    },
+    "method": {
+      "text": "根据截断奖励掩码条件决定是否追加末端价值。",
+      "quotes": [
+        "- `areal/trainer/ppo/advantage.py`: gate `TemporalInputs.seq_no_eos_mask` on `self.mask_no_eos_with_zero` (`seq_truncated_mask & bool(self.mask_no_eos_with_zero)`). `data[\"is_truncated\"]` and `no_eos_ratios` logging still preserve the raw rollout truncation flag.",
+        "fix(trainer): skip GAE bootstrap when truncated reward is kept"
+      ]
+    },
+    "result": {
+      "text": "作者说明本地 macOS 缺少依赖，没有运行截断单元测试。说明中未给出 Linux CI 结果。",
+      "quotes": [
+        "were not run locally on macOS",
+        "pending Linux CI."
+      ]
+    },
+    "practice": "分别测试有无 EOS 和保留终局奖励的组合，手算最后一步回报。"
+  },
+  "https://github.com/THUDM/slime/pull/2589": {
+    "url": "https://github.com/THUDM/slime/pull/2589",
+    "problem": {
+      "text": "独立 Megatron 教师服务默认启动时缺少训练 actor 注册方法，触发异常。",
+      "quotes": [
+        "Launching the standalone Megatron teacher server (`python -m slime.backends.megatron_utils.server.megatron_server`)",
+        "with default arguments always crashes during startup.",
+        "`AttributeError: 'ActorHandle' object has no attribute 'register_training_actors'` at `slime/ray/actor_group.py:139`"
+      ]
+    },
+    "method": {
+      "text": "给 SampleManager 增加 register_training_actors 接口，供 Ray 训练组注册。",
+      "quotes": [
+        "This PR adds `SampleManager.register_training_actors` so `RayTrainGroup` can register actors when the teacher server"
+      ]
+    },
+    "result": {
+      "text": "5 项 CPU 启动测试修复前全部因 AttributeError 失败，应用修复后均通过。",
+      "quotes": [
+        "5 CPU test cases",
+        "5 passed (all 5 fail with AttributeError before this fix)"
+      ]
+    },
+    "practice": "启动在线蒸馏作业前，先做教师服务注册与首个批次的冒烟测试。"
+  },
+  "https://github.com/THUDM/slime/pull/2593": {
+    "url": "https://github.com/THUDM/slime/pull/2593",
+    "problem": {
+      "text": "教师服务的工作进程重试后，残留请求可能导致其他请求收到错误的 log-prob，权重更新也可能超时。",
+      "quotes": [
+        "Fix `megatron_server` returning the wrong request's log-probs after a worker retry",
+        "The dead worker's in-flight entries in `SampleManager` are never cleared until the server restarts.",
+        "Because `inflight_size` stays above 0, `/update_weights_from_disk` also waits until it times out."
+      ]
+    },
+    "method": {
+      "text": "清除失败进程的在途批次，按请求记录失败，让等待者显式报错。",
+      "quotes": [
+        "removes all batches left in flight for that worker, and saves a clear restart error in `self._failed[rid]` for",
+        "- `SampleManager.get_result(request_id)` raises `RuntimeError` for entries in `self._failed`, so waiting `/generate`",
+        "handlers return HTTP 500 instead of hanging forever. `cancel_request` also clears `self._failed`."
+      ]
+    },
+    "result": {
+      "text": "作者报告请求台账和服务参数两个模块各通过 3/3 项测试。",
+      "quotes": [
+        "All lint, formatting, workflow generation, YAML parsing, and unit-test checks passed (3/3 in `test_megatron_server_ledger.py` and 3/3 in `test_megatron_server_arguments.py`)."
+      ]
+    },
+    "practice": "并发发送能独立辨认的请求，中途重启工作进程，逐一核对请求 ID 和输出。"
+  },
+  "https://github.com/DLR-RM/stable-baselines3/pull/2302": {
+    "url": "https://github.com/DLR-RM/stable-baselines3/pull/2302",
+    "problem": {
+      "text": "训练环境的 Python 版本支持范围发生变化。",
+      "quotes": [
+        "Remove Python 3.10 support, add 3.14 support"
+      ]
+    },
+    "method": {
+      "text": "停止支持 Python 3.10，增加 Python 3.14 支持。",
+      "quotes": [
+        "Remove Python 3.10 support, add 3.14 support"
+      ]
+    },
+    "result": null,
+    "practice": "升级前核对环境锁文件和模拟器依赖的 Python 兼容性。"
+  },
+  "https://github.com/OpenRLHF/OpenRLHF/pull/1374": {
+    "url": "https://github.com/OpenRLHF/OpenRLHF/pull/1374",
+    "problem": {
+      "text": "使用 fbox 标记的数学答案可能被解析成空值，即使回答正确也记为零分。",
+      "quotes": [
+        "`last_boxed_only_string` falls back to `\\fbox` when no `\\boxed` exists, but `remove_boxed` only stripped the `\\boxed{` prefix.",
+        "So `extract_boxed_answer` returned `None` for `\\fbox{...}` answers and `grade_answer` scored them 0 (this affects the reward in `examples/python/math_reward_func.py`)."
+      ]
+    },
+    "method": {
+      "text": "移除答案包裹符时识别 fbox 前缀。",
+      "quotes": [
+        "`remove_boxed` now uses the `\\fbox{` prefix when the value starts with `\\fbox`."
+      ]
+    },
+    "result": {
+      "text": "作者报告对应回归用例修复前失败、修复后通过。",
+      "quotes": [
+        "The `\\fbox` case fails without the fix and passes with it."
+      ]
+    },
+    "practice": "把不同 LaTeX 包裹格式放入相同答案的奖励一致性测试。"
+  },
+  "https://github.com/OpenRLHF/OpenRLHF/pull/1430": {
+    "url": "https://github.com/OpenRLHF/OpenRLHF/pull/1430",
+    "problem": {
+      "text": "多轮 PPO 的工具返回内容夹在模型动作之间，GAE 需要正确定位下一次策略动作。",
+      "quotes": [
+        "The multi-turn executor appends tool replies to the model context and records the spans generated by the policy in `action_ranges`.",
+        "The critic returns values for those action tokens.",
+        "This affects multi-turn PPO when `--algo.advantage.gamma` or `--algo.advantage.lambd` differs from its default of 1."
+      ]
+    },
+    "method": {
+      "text": "用下一个策略动作的价值执行 GAE 引导。",
+      "quotes": [
+        "fix(ppo): bootstrap GAE from the next policy action"
+      ]
+    },
+    "result": {
+      "text": "作者报告完整测试套件共 227 项通过。",
+      "quotes": [
+        "- Full suite: 227 passed."
+      ]
+    },
+    "practice": "把工具回复和动作掩码显式标出，使用非默认折扣因子手算多轮优势。"
+  },
+  "https://github.com/OpenRLHF/OpenRLHF/pull/1383": {
+    "url": "https://github.com/OpenRLHF/OpenRLHF/pull/1383",
+    "problem": {
+      "text": "组内奖励完全相同时，浮点误差可能被归一化放大，产生接近正负一的虚假优势。",
+      "quotes": [
+        "With `--advantage_estimator group_norm`, a prompt group whose rewards are all equal should get exactly zero advantages: there is no learning signal in the group.",
+        "Today it gets advantages close to +-1 instead.",
+        "An epsilon of 1e-9 does not damp that ratio, so every response in an all-equal group receives an advantage near +-0.9 that is pure rounding noise."
+      ]
+    },
+    "method": {
+      "text": "将等分组的优势明确置零。",
+      "quotes": [
+        "fix(ppo): give uniform reward groups exactly zero advantage in group_norm"
+      ]
+    },
+    "result": {
+      "text": "作者报告 10 项测试在原分支上全部失败，修复后全部通过。",
+      "quotes": [
+        "All 10 tests fail on main and pass with this change. `black --line-length 119` leaves both files unchanged."
+      ]
+    },
+    "practice": "把等分组的非零优势比例列为奖励归一化的回归指标。"
+  },
+  "https://github.com/OpenRLHF/OpenRLHF/pull/1419": {
+    "url": "https://github.com/OpenRLHF/OpenRLHF/pull/1419",
+    "problem": {
+      "text": "低精度 EMA 更新量可能小于相邻可表示值的间隔，导致平均权重跟不上 actor。",
+      "quotes": [
+        "With `--train.enable_ema` the EMA model is created in `ds.param_dtype` (bf16 by default) and `moving_average()` evaluates `(1 - beta) * param + beta * param_ema` in that dtype.",
+        "The per-step change `(1 - beta) * (param - ema)` is typically far below the spacing between neighbouring 16-bit values, so most of it is lost to rounding and the EMA under-tracks the actor."
+      ]
+    },
+    "method": {
+      "text": "使用 FP32 累积滑动平均，再将舍入后的值写回 EMA 模型。",
+      "quotes": [
+        "**Change.** Keep the running average in fp32 and store its rounding in the EMA model."
+      ]
+    },
+    "result": {
+      "text": "作者报告运行测试套件有 223 项通过。",
+      "quotes": [
+        "- `python -m compileall -q openrlhf examples tests`: ok. `python -m pytest -q`: 223 passed. `pre-commit run` on the two files: all hooks pass."
+      ]
+    },
+    "practice": "用缓慢变化的权重序列比较低精度与 FP32 累积的长期跟踪误差。"
+  },
+  "https://github.com/OpenRLHF/OpenRLHF/pull/1434": {
+    "url": "https://github.com/OpenRLHF/OpenRLHF/pull/1434",
+    "problem": {
+      "text": "静态批 PPO 的最后一轮样本较少时，各 rank 分到的微批数可能不相等。",
+      "quotes": [
+        "A short final rollout in static-batch PPO can be cut into a number of micro-batches that is not a multiple of the actor DP ranks. `async_run_method_batch` then gives the last ranks fewer forwards (or none).",
+        "The shipped `train_ppo_ray_slurm.sh` hits this on its last rollout: 672 samples, 42 micro-batches, 4 GPUs, so the ranks get 11, 11, 11 and 9 forwards."
+      ]
+    },
+    "method": {
+      "text": "将切分数量对齐到有效 actor 数的整数倍，再分配样本。",
+      "quotes": [
+        "This change makes the static branch of `split_rollout_samples` produce a multiple of the effective actor count and spread the samples evenly over the ranks, the same rule the dynamic branch already applies to its batch count."
+      ]
+    },
+    "result": {
+      "text": "作者报告 227 项测试通过，编译和提交前检查也通过。",
+      "quotes": [
+        "- `python -m pytest -q`: 227 passed. `python -m compileall -q openrlhf examples tests` and pre-commit on the changed files pass."
+      ]
+    },
+    "practice": "为数据量不能整除并行度的情况增加末轮测试，核对各 rank 的反向次数。"
+  }
+}

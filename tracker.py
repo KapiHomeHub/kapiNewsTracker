@@ -17,6 +17,7 @@ from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 import xml.etree.ElementTree as ET
 
+import briefs
 from engineering import configured_sources, model_records, pull_records, pull_evidence
 from research import ARXIV_ID, article_urls, download, listing_dates, normalize_names, paper_metadata, read_article
 
@@ -233,6 +234,8 @@ def connect():
             key TEXT PRIMARY KEY, kind TEXT, title TEXT, summary TEXT, source TEXT,
             url TEXT, published TEXT, votes INTEGER, tag TEXT
         );
+        CREATE TABLE IF NOT EXISTS technical_briefs (key TEXT PRIMARY KEY, title TEXT NOT NULL, brief TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS brief_attempts (key TEXT PRIMARY KEY, attempt TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS first_seen (key TEXT PRIMARY KEY, seen TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS pr_details (key TEXT PRIMARY KEY, details TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS status (
@@ -259,6 +262,9 @@ def connect():
 
 def save_items(conn, rows):
     seen = now().isoformat()
+    conn.executemany("INSERT OR IGNORE INTO technical_briefs VALUES (?, ?, ?)",
+                     [(row["key"], row["title"], json.dumps(row["brief"])) for row in rows
+                      if row.get("brief") and row["key"] not in briefs.REVIEWED])
     conn.executemany("INSERT OR IGNORE INTO first_seen VALUES (?, ?)",
                      [(row["key"], row.get("first_seen", seen) or "") for row in rows])
     conn.executemany("INSERT OR REPLACE INTO pr_details VALUES (?, ?)",
@@ -465,6 +471,7 @@ def dashboard():
             dict(row) for row in conn.execute("SELECT items.*, seen AS first_seen FROM items LEFT JOIN first_seen USING(key) ORDER BY published DESC, key")
             if row["kind"] not in ("repo", "pr") or row["source"] in active_repos
         ]
+        briefs.attach(conn, entries)
         evidence = {r["key"]: json.loads(r["details"]) for r in conn.execute("SELECT * FROM pr_details")}
         for entry in entries:
             if entry["key"] in evidence:

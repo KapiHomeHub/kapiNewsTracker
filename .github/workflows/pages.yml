@@ -14,7 +14,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 22
     permissions:
       contents: read
       actions: read
@@ -44,7 +44,7 @@ jobs:
           elif [ ! -s data/tracker.sqlite3 ]; then
             python restore_feed.py "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/feed.json"
           fi
-      - name: Fetch feeds and export the site
+      - name: Fetch feeds
         env:
           TRACKER_GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -53,7 +53,23 @@ jobs:
             if [ "$status" -ne 3 ]; then exit "$status"; fi
             echo "::warning::Partial refresh. Check source status in News Tracker."
           }
-          python export_site.py _site
+      - name: Cache local Chinese summary model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/news-tracker
+          key: qwen3-4b-7485fe6f
+      - name: Build source-linked Chinese briefs on CPU
+        timeout-minutes: 13
+        continue-on-error: true
+        run: |
+          bash scripts/prepare_briefs.sh
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            timeout 150 python briefs.py ~/.cache/news-tracker/model.gguf --limit 2 || test "$?" = 124
+          else
+            timeout 420 python briefs.py ~/.cache/news-tracker/model.gguf || test "$?" = 124
+          fi
+      - name: Export site with available briefs
+        run: python export_site.py _site
       - uses: actions/upload-artifact@v4
         with:
           name: tracker-history

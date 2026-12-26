@@ -15,7 +15,7 @@ const el = id => document.getElementById(id);
 const expanded = new Set();
 let data = {items: [], sources: []};
 const params = new URLSearchParams(location.search);
-const controls = ["search", "topic", "period", "company", "sort", "type", "impact", "repository", "read", "tier", "scope", "category"];
+const controls = ["search", "topic", "period", "company", "sort", "type", "impact", "repository", "read", "tier", "scope", "category", "brief"];
 for (const label of ranking.labels) el("topic").add(new Option(label, label));
 for (const id of controls) {
   const value = params.get(id);
@@ -210,7 +210,7 @@ function actions(item, row) {
     }
   }
   toggle.onclick = () => mark(!read.has(item.key));
-  for (const anchor of row.querySelectorAll("h3 a, .paper-links a, :scope > div > a")) {
+  for (const anchor of row.querySelectorAll("h3 a, .paper-links a, .brief-original, :scope > div > a")) {
     anchor.addEventListener("click", () => setTimeout(() => mark(true), 0));
     anchor.addEventListener("auxclick", event => {
       if (event.button === 1) setTimeout(() => mark(true), 0);
@@ -293,6 +293,43 @@ function bookmark(item) {
   return button;
 }
 
+function technicalBrief(item) {
+  const brief = item.brief;
+  const block = node("div", "technical");
+  const paper = item.kind === "paper";
+  const summary = node("details", "brief");
+  const label = node("summary", "", "中文技术摘要");
+  label.append(node("span", "brief-source", paper ? "据 arXiv 摘要" : "据 PR 说明"));
+  summary.append(label);
+  const preview = node("div", "brief-preview", brief.problem.text);
+  const fields = [["problem", "问题"], ["method", "核心方法"], ["result", paper ? "实验效果" : "测试结果"]];
+  const list = node("dl");
+  for (const [field, name] of fields) {
+    const section = brief[field];
+    const value = node("dd", "", section?.text || "未提取到可核实的结果，暂不判断效果。");
+    if (section) {
+      const evidence = node("details", "quotes");
+      evidence.append(node("summary", "", "对照原文"));
+      for (const text of section.quotes) {
+        const quote = node("blockquote", "", text);
+        quote.lang = "en";
+        evidence.append(quote);
+      }
+      value.append(evidence);
+    }
+    list.append(node("dt", "", name), value);
+  }
+  list.append(node("dt", "advice", "工程建议"), node("dd", "advice", brief.practice));
+  const footer = node("div", "brief-footer");
+  const source = link(brief.url, paper ? "查看 arXiv 原文 ↗" : "查看合并 PR ↗");
+  source.className = "brief-original";
+  footer.append(source, node("span", "", (brief.model ? brief.model + " 自动生成 · " : "") +
+    "结果来自作者，未经复现。建议为工程解读。"));
+  summary.append(list, footer);
+  block.append(summary, preview);
+  return block;
+}
+
 function article(item) {
   const row = node("article", "entry");
   const content = node("div");
@@ -358,12 +395,21 @@ function article(item) {
     }
     if (companies) content.append(node("div", "affiliation", "公司追踪 · " + companies));
   }
+  if (item.brief) content.append(technicalBrief(item));
+  else if ((view === "digest" && item.kind === "paper") ||
+           (item.kind === "pr" && curation.pull(item).level <= 1)) {
+    content.append(node("div", "hint", "暂无通过校验的中文摘要，可点击标题查阅原文。"));
+  }
   if (item.kind === "pr" && (item.summary || item.evidence?.paths?.length)) {
     const details = node("details", "evidence");
     details.append(node("summary", "", "查看 PR 描述与改动线索"));
     if (item.summary) details.append(node("p", "full", item.summary));
     for (const path of item.evidence?.paths || []) details.append(node("div", "hint", path));
     content.append(details);
+  } else if (item.brief && item.summary) {
+    const original = node("details", "evidence");
+    original.append(node("summary", "", "英文摘要摘录"), node("p", "full", item.summary));
+    content.append(original);
   } else if (item.summary) {
     const summary = node("p", "", item.summary);
     content.append(summary);
@@ -575,6 +621,7 @@ function configureFilters() {
   el("repository").hidden = !["pr", "repo"].includes(view);
   el("tier").hidden = el("impact").hidden = view !== "pr";
   el("category").hidden = view !== "blog";
+  el("brief").hidden = !["paper", "pr"].includes(view);
   el("scope").hidden = !["news", "blog", "companies", "model", "following"].includes(view);
   const searching = Boolean(el("search").value.trim());
   el("scope").options[0].text = searching ? "搜索全部" : "精选";
@@ -682,12 +729,14 @@ function renderFeed() {
     ranking.within(item, period, now) &&
     (!topic || ranking.topics(item).includes(topic)) &&
     matchesView(item) && matchesRead(item) &&
+    (!selected("brief") || item.brief) &&
     (!company || item.companies?.includes(company)) &&
     (!type || item.kind === type) &&
     (!repo || item.source === repo) &&
     (!impact || curation.pull(item).reason === impact) &&
     (!category || curation.blog(item) === category) &&
     (!query || [item.title, item.summary, item.source, item.tag, item.key, item.url, ...(item.evidence?.paths || []), ...(item.authors || []),
+      item.brief?.problem.text, item.brief?.method.text, item.brief?.result?.text, item.brief?.practice,
       ...(item.institutions || []), ...(item.companies || [])].join(" ").toLowerCase().includes(query)));
   if (view === "repo") {
     renderRepos(entries, items, now, Boolean(query || period || repo || el("read").value), Boolean(query || period || el("read").value));
