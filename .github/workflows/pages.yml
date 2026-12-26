@@ -45,6 +45,8 @@ jobs:
             python restore_feed.py "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/feed.json"
           fi
       - name: Fetch feeds and export the site
+        env:
+          TRACKER_GITHUB_TOKEN: ${{ github.token }}
         run: |
           python tracker.py refresh || {
             status=$?

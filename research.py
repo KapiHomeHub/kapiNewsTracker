@@ -2,6 +2,7 @@
 from datetime import datetime
 from html.parser import HTMLParser
 import gzip
+import os
 from http.client import HTTPException
 import time
 from urllib.error import HTTPError
@@ -15,6 +16,9 @@ ARXIV_ID = re.compile(r"(?:https?://)?(?:www\.)?arxiv\.org/(?:abs|pdf|html)/(\d{
 
 def download(url, attempts=3):
     request = Request(url, headers={"User-Agent": "NewsTracker/1.2", "Accept": "*/*"})
+    token = os.environ.get("TRACKER_GITHUB_TOKEN")
+    if token and urlsplit(url).netloc == "api.github.com" and urlsplit(url).scheme == "https":
+        request.add_unredirected_header("Authorization", "Bearer " + token)
     for attempt in range(attempts):
         try:
             with urlopen(request, timeout=12) as response:

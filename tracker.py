@@ -13,9 +13,11 @@ import sqlite3
 import threading
 import time
 from http.client import HTTPException
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 import xml.etree.ElementTree as ET
 
+from engineering import configured_sources, model_records, pull_records
 from research import ARXIV_ID, article_urls, download, normalize_names, paper_metadata, read_article
 
 ROOT = Path(__file__).resolve().parent
@@ -133,10 +135,14 @@ def feed_items(source, payload):
 def read_feed(source):
     # Some upstreams occasionally serve a challenge page or a truncated XML response.
     for attempt in range(2):
-        payload = download(source["url"])
         try:
+            payload = download(source["url"])
             rows = list(feed_items(source, payload))
             return rows, payload
+        except HTTPError as error:
+            if attempt or error.code != 404 or urlsplit(source["url"]).hostname != "export.arxiv.org":
+                raise
+            time.sleep(3)
         except (ET.ParseError, ValueError):
             if attempt:
                 raise
@@ -171,6 +177,11 @@ def arxiv_pages(source, previous):
 
 
 def fetch(source, previous=None):
+    if source["kind"] in ("pr", "model"):
+        records = pull_records(source, previous) if source["kind"] == "pr" else model_records(source)
+        rows = [item(source["kind"], source=source.get("repo", source["name"]), **record)
+                for record in records]
+        return [row for row in rows if row], set(source.get("papers", [])), 0
     if source.get("paginate"):
         return arxiv_pages(source, previous), set(), 0
     missed = 0
@@ -360,7 +371,7 @@ def sync():
     if not LOCK.acquire(blocking=False):
         return None
     try:
-        sources = json.loads(SOURCES.read_text())
+        sources = configured_sources(json.loads(SOURCES.read_text()))
         report, companies, daily = {}, {}, set()
         with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool, connect() as conn:
             start = now()
@@ -385,7 +396,7 @@ def sync():
                         conn.execute("INSERT OR REPLACE INTO checkpoints VALUES (?, ?)", (name, start.isoformat()))
                     save_items(conn, rows)
                 if paper_ids:
-                    companies[name] = paper_ids
+                    companies.setdefault(source.get("company", name), set()).update(paper_ids)
                 conn.execute("INSERT OR REPLACE INTO status VALUES (?,?,?,?)",
                              (name, now().isoformat(), report[name], detail))
                 conn.commit()
@@ -409,14 +420,14 @@ def sync():
 
 
 def dashboard():
-    sources = json.loads(SOURCES.read_text())
+    sources = configured_sources(json.loads(SOURCES.read_text()))
     if any(source.get("papers") for source in sources):
         sources.append({"name": "公司论文 · arXiv", "kind": "paper", "url": "https://arxiv.org/"})
     active_repos = {source["name"] for source in sources if source["kind"] == "repo"}
     with connect() as conn:
         entries = [
             dict(row) for row in conn.execute("SELECT * FROM items ORDER BY published DESC, key")
-            if row["kind"] != "repo" or row["source"] in active_repos
+            if row["kind"] not in ("repo", "pr") or row["source"] in active_repos
         ]
         metadata = {row["key"]: dict(row) for row in conn.execute("SELECT * FROM paper_metadata")}
         companies = {}
@@ -451,6 +462,22 @@ def dashboard():
                     if entry.get(field) is not None and prior[field] is not None:
                         growth[field] = max(0, entry[field] - prior[field])
                 entry.update(growth=growth, baseline=prior["day"])
+        owners = {source["name"]: source["company"] for source in sources if source.get("company")}
+        affiliations = {}
+        for source in sources:
+            if company := source.get("company"):
+                names = affiliations.setdefault(company, {company.split("（")[0]})
+                names.update(source.get("aliases", []))
+        patterns = {company: re.compile(r"^(?:" + "|".join(map(re.escape, names)) + r")(?=\W|$)", re.I)
+                    for company, names in affiliations.items()}
+        for entry in entries:
+            if entry["kind"] == "paper":
+                related = {owners.get(name, name) for name in entry["companies"]}
+                related.update(company for company, pattern in patterns.items()
+                               if any(pattern.match(name) for name in entry["institutions"]))
+                entry["companies"] = sorted(related)
+            elif entry["source"] in owners:
+                entry["companies"] = [owners[entry["source"]]]
         previous = dict(conn.execute("SELECT name, checked FROM checkpoints"))
         for source in sources:
             source["last_success"] = previous.get(source["name"])
@@ -498,6 +525,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlsplit(self.path).path
         files = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "application/javascript"),
+                 "/library.js": ("library.js", "application/javascript"),
                  "/ranking.js": ("ranking.js", "application/javascript"),
                  "/style.css": ("style.css", "text/css")}
         if path == "/api/feed":

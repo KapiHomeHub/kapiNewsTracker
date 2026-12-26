@@ -20,7 +20,7 @@ def export(destination):
     html = (static / "index.html").read_text(encoding="utf-8")
     html = html.replace('<html lang="zh-CN">', '<html lang="zh-CN" data-mode="static">')
     (destination / "index.html").write_text(html, encoding="utf-8")
-    for name in ("app.js", "ranking.js", "style.css"):
+    for name in ("app.js", "ranking.js", "library.js", "style.css"):
         shutil.copyfile(static / name, destination / name)
     (destination / "feed.json").write_text(
         json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"

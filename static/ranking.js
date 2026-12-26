@@ -43,8 +43,10 @@ const ranking = (() => {
       .sort((a, b) => heat(b, now, daily ? 1 : 7) - heat(a, now, daily ? 1 : 7));
   }
 
-  function highlights(items, now) {
+  function highlights(items, now, priority = () => 0) {
     const recent = items.filter(item => within(item, 7, now));
+    const byPreference = (a, b) => priority(b) - priority(a);
+    recent.sort(byPreference);
     const papers = recent.filter(item => item.kind === "paper");
     const score = item => heat(item, now, 3) * (topics(item).length ? 2 : 1);
     const updates = recent.filter(item => item.kind === "repo" && item.tag === "版本发布"
@@ -60,8 +62,9 @@ const ranking = (() => {
       }).slice(0, 3);
     }
     return [
-      ["论文精选", papers.sort((a, b) => score(b) - score(a)).slice(0, 5)],
+      ["论文精选", papers.sort((a, b) => byPreference(a, b) || score(b) - score(a)).slice(0, 5)],
       ["框架发布", distinct(updates)],
+      ["重要 PR", distinct(recent.filter(item => item.kind === "pr"))],
       ["技术与公司动态", distinct(stories)]
     ].filter(([, rows]) => rows.length);
   }
