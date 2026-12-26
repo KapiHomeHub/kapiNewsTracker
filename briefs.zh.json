@@ -1600,5 +1600,115 @@
       ]
     },
     "practice": "为数据量不能整除并行度的情况增加末轮测试，核对各 rank 的反向次数。"
+  },
+  "https://github.com/NVIDIA/Megatron-LM/pull/9524": {
+    "url": "https://github.com/NVIDIA/Megatron-LM/pull/9524",
+    "problem": {
+      "text": "MoE 统计每个专家收到的 token 数时，原路径要转换布尔路由图、清零并按列归约。",
+      "quotes": [
+        "get_tokens_per_expert_and_token_count computed the local per-expert token counts with routing_map.sum(dim=0), which PyTorch runs as a bool->int64 cast, a memset and a column reduction."
+      ]
+    },
+    "method": {
+      "text": "用单个 Triton 内核在寄存器里按行分块求和，再用整数原子加累积，未支持的布局仍走原路径。",
+      "quotes": [
+        "Add fused_tokens_per_expert, a Triton kernel that sums row tiles of the bool map in registers and adds the per-tile counts with int64 atomics. Integer addition is associative, so the counts are exact and independent of tile order (bit-identical to routing_map.sum(dim=0)). Maps the kernel does not handle (non-contiguous, non-bool, not 2D, CPU, no Triton) fall back to routing_map.sum(dim=0)."
+      ]
+    },
+    "result": {
+      "text": "作者报告在 CUDA Graph 下，标准路由图计数加速 3–7 倍，较宽的序列辅助损失图加速 1.7–3 倍，计数逐位一致。",
+      "quotes": [
+        "3–7× faster under CUDA graphs for [T,E] maps, 1.7–3× for the wider sequence-aux-loss maps, and bit-exact."
+      ]
+    },
+    "practice": "按 token 数与专家数分桶压测，分别打开和关闭 CUDA Graph，避免把算子提速外推到整步。"
+  },
+  "https://github.com/radixark/miles/pull/5579": {
+    "url": "https://github.com/radixark/miles/pull/5579",
+    "problem": {
+      "text": "稀疏权重同步需要减少发送端编码和接收端分散写入的开销。",
+      "quotes": [
+        "perf(gpu-delta): optimize gap/gap-zstd sender and direct scatter receiver, default to gap-zstd"
+      ]
+    },
+    "method": {
+      "text": "按帧大小动态选择间隔编码宽度，融合发送侧编码、过滤非本地帧，并将初次同步与后续更新的默认编码改为 gap-zstd。",
+      "quotes": [
+        "Preserves both `gap` and `gap-zstd` codecs and the general ND nested-strided direct-scatter interface while porting dynamic 1/2/3-byte gap widths, zero-view fused sender encoding, rank-local frame filtering, specialized scatter-XOR fast paths, switching both `GPU_DELTA_CODEC` and `GPU_DELTA_INITIAL_SYNC_CODEC` defaults to `gap-zstd`, and tightening NVFP4 E2E performance bounds."
+      ]
+    },
+    "result": {
+      "text": "B300 的独立 2 GiB 微基准中，使用 64 位长度参数后带宽为 1864.9 GB/s，对照为 932.3 GB/s。该数字仅针对内核。",
+      "quotes": [
+        "Parameterized `encoder._xor_count_kernel` with `RECORD_LAST: tl.constexpr` (removing the duplicate `_xor_count_last_kernel`) while keeping 64-bit `length`/`offset` arithmetic so Triton emits 128-bit vectorized loads/stores (2.0× faster on B300 than 32-bit `length`: `1864.9 GB/s` vs `932.3 GB/s` in standalone 2 GiB microbenchmark)."
+      ]
+    },
+    "practice": "先记录实际更新的稀疏度，再比较新旧编码的传输量、暂停时间和还原权重。"
+  },
+  "https://github.com/radixark/miles/pull/5520": {
+    "url": "https://github.com/radixark/miles/pull/5520",
+    "problem": {
+      "text": "RL 更新往往只改变少量权重字节，需要压缩传输并控制解码临时显存。",
+      "quotes": [
+        "At typical RL weight-update densities (`0.05%–1%` changed bytes)"
+      ]
+    },
+    "method": {
+      "text": "gap-zstd 将非零异或位置的间隔和值分开编码，直接写入目标 CUDA 布局。",
+      "quotes": [
+        "At typical RL weight-update densities (`0.05%–1%` changed bytes), `gap-zstd` encodes only the non-zero XOR positions as split 3-byte delta-gap and 1-byte value planes and scatters directly into CUDA target layouts with **0 MiB decoded HBM scratch**."
+      ]
+    },
+    "result": {
+      "text": "B200 上应用 8 GB 张量、变化密度 0.1% 时，GPU 暂停从 bitcomp-zstd 的 12.96 ms 缩短到 0.92 ms。",
+      "quotes": [
+        "Measured Comparison vs `bitcomp-zstd` (B200) - **8 GB tensor GPU apply pause (`gap-zstd` direct scatter vs `bitcomp-zstd`):** - `0.1%` density: **`0.92 ms`** (`0 MiB` scratch) vs `12.96 ms` (`512 MiB` scratch) — **14× faster**"
+      ]
+    },
+    "practice": "在不同更新密度下测量应用暂停，检查反序列化后各分片与全量同步是否一致。"
+  },
+  "https://github.com/areal-project/AReaL/pull/2165": {
+    "url": "https://github.com/areal-project/AReaL/pull/2165",
+    "problem": {
+      "text": "旧的 HTTP 与 JSON/Base64 路径拉取跨机 rollout 张量耗时较长。",
+      "quotes": [
+        "RTensor fetch time fell 85.1% against the original HTTP + JSON/Base64 path** in a four-host replay, from **9.69 s to 1.44 s (6.73×)**."
+      ]
+    },
+    "method": {
+      "text": "跨节点传输使用 RDMA，本机批次走共享内存。",
+      "quotes": [
+        "perf(infra): transfer RTensor batches over RDMA and local shared memory"
+      ]
+    },
+    "result": {
+      "text": "四机回放的平均拉取耗时从 9.69 秒降至 1.44 秒。另一次 32 卡训练中，组合优化使单步耗时下降 31.8%，不能单独归因于 RDMA。",
+      "quotes": [
+        "RTensor fetch time fell 85.1% against the original HTTP + JSON/Base64 path** in a four-host replay, from **9.69 s to 1.44 s (6.73×)**. In a separate 32-GPU training comparison, the combined optimizations reduced end-to-end step time by **31.8%**, saving **19.14 minutes per step**."
+      ]
+    },
+    "practice": "分开测量张量拉取和端到端单步时间，记录是否回退 HTTP，并校验接收张量。"
+  },
+  "https://github.com/huggingface/trl/pull/9199": {
+    "url": "https://github.com/huggingface/trl/pull/9199",
+    "problem": {
+      "text": "同组所有加权奖励相等时，FP32 均值舍入仍可能产生虚假优势和非零梯度。",
+      "quotes": [
+        "When all completions in a group earn the same weighted reward, their float32 mean can differ from that reward by one ULP. With eight identical scores of 1.2, I saw an advantage of about 0.00119 for every completion and a nonzero first-step gradient on CPU."
+      ]
+    },
+    "method": {
+      "text": "若可评分样本的加权总分最大值与最小值完全相等，就用这个值作组基线，并在标准差有定义时置零。不同得分间的小差异保留。",
+      "quotes": [
+        "If the minimum and maximum scorable weighted totals match exactly, GRPO uses that value as the group baseline and zeros the group standard deviation when defined. This preserves small differences between distinct scores and leaves the batch-wide scaling denominator unchanged."
+      ]
+    },
+    "result": {
+      "text": "CPU 上三个等分用例原先失败，修复后通过。23 项选定测试全部通过，作者尚未测试 GPU 或分布式训练。",
+      "quotes": [
+        "On CPU, the three tied-reward cases failed on upstream main and passed with the fix. All 23 selected tests and `make precommit` passed. I haven't tested GPU or distributed training."
+      ]
+    },
+    "practice": "在多奖励 GRPO 中构造分项不同但总分相等的样本，再用相邻浮点数做对照，检查零优势与首步梯度。"
   }
 }

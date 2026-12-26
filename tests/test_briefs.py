@@ -28,6 +28,8 @@ class BriefTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 briefs.validate(dict(self.raw, result=dict(ref=ref, zh=zh)), self.quotes, self.url)
         with self.assertRaises(ValueError):
+            briefs.validate(dict(self.raw, method=dict(ref=2, zh="使用 GRPO 进行校正。")), self.quotes, self.url)
+        with self.assertRaises(ValueError):
             briefs.validate(self.raw, self.quotes[:2] + ["We will test 115 cases."], self.url)
 
     def test_missing_results_and_markdown_templates(self):
