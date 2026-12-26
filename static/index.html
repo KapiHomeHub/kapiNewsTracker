@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#f8f9fc">
   <title>News Tracker</title>
   <link rel="stylesheet" href="./style.css">
+  <script src="./ranking.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -17,11 +18,12 @@
   </header>
   <main>
     <div class="page-heading">
-      <h1 id="feed-title">资讯动态</h1>
+      <h1 id="feed-title">今日精选</h1>
       <p id="status" role="status">正在读取订阅源…</p>
     </div>
     <nav class="nav" aria-label="资讯分类">
-      <button data-view="all" aria-current="page">全部</button>
+      <button data-view="digest" aria-current="page">今日精选</button>
+      <button data-view="all">全部</button>
       <button data-view="news">LLM 新闻</button>
       <button data-view="paper">论文</button>
       <button data-view="blog">博客</button>
@@ -31,12 +33,21 @@
     </nav>
     <section class="results" aria-labelledby="feed-title">
       <div id="filters" class="filters">
-        <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" placeholder="搜索标题、机构或来源…" aria-label="搜索资讯"></label>
+        <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" placeholder="搜索论文编号、作者、机构或标题…" aria-label="搜索资讯"></label>
+        <select id="period" aria-label="时间范围">
+          <option value="">全部时间</option>
+          <option value="1">过去 24 小时</option>
+          <option value="7">近 7 天</option>
+          <option value="30">近 30 天</option>
+        </select>
+        <select id="topic" aria-label="研究方向"><option value="">全部方向</option></select>
         <select id="company" aria-label="筛选公司" hidden>
           <option value="">所有公司</option>
         </select>
         <select id="sort" aria-label="论文排序" hidden>
-          <option value="recent">发表时间</option>
+          <option value="daily">今日热门</option>
+          <option value="weekly">本周热门</option>
+          <option value="recent" selected>发表时间</option>
           <option value="popular">Daily Papers 点赞数</option>
           <option value="citations">索引引用数</option>
         </select>
@@ -46,6 +57,8 @@
         <details id="ranking">
           <summary>排序依据</summary>
           <div class="ranking-note">
+            <p><strong>今日精选</strong> 公开版以上次采集时间为准，从近 7 天中选取最多 5 篇论文、3 个仓库的发布和 3 个来源的技术或官方动态。论文按热度排序，半衰期 3 天，匹配研究方向的权重加倍。其他栏目优先展示最新更新。</p>
+            <p><strong>今日 / 本周热门</strong> 分别看近 7 / 30 天的论文，按 1 / 7 天半衰期衰减。综合 Daily Papers 点赞、关联代码 Star、引用数及近 7 天内可比快照的增量。点赞权重最高，缺失信号不加分。</p>
             <p><strong>论文</strong> 默认按发表时间从新到旧。选择「Daily Papers 点赞数」后，按最近采集到的 Hugging Face 点赞数降序排列，同分按发表时间。没有 Daily Papers 点赞的论文按 0 处理。</p>
             <p><strong>引用与机构</strong> 用 arXiv DOI 匹配 OpenAlex，缺项时查询 DataCite。引用数来自标注的索引，按数量降序，缺失值末尾，同分按发表时间。</p>
             <p><strong>博客与 LLM 新闻</strong> 按订阅源提供的发布时间从新到旧，缺少发布时间时用更新时间，日期缺失的条目排在末尾。关键词用来筛选内容。</p>

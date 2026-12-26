@@ -17,6 +17,7 @@ jobs:
     timeout-minutes: 12
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,12 +28,37 @@ jobs:
           path: data/tracker.sqlite3
           key: tracker-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: tracker-v1-
+      - name: Test collection and ranking
+        run: |
+          python -m unittest discover -s tests
+          node --test tests/*.test.js
+      - name: Restore latest database backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          backup=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tracker-history&per_page=20" --jq '[.artifacts[] | select(.expired == false)] | max_by(.created_at) | .id // empty')
+          if [ -n "$backup" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$backup/zip" > "$RUNNER_TEMP/history.zip"
+            mkdir -p data
+            unzip -p "$RUNNER_TEMP/history.zip" tracker.sqlite3 > data/tracker.sqlite3
+          elif [ ! -s data/tracker.sqlite3 ]; then
+            python restore_feed.py "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/feed.json"
+          fi
       - name: Fetch feeds and export the site
         run: |
-          if ! python tracker.py refresh; then
-            echo "::warning::One or more sources could not be refreshed; retaining cached entries."
-          fi
+          python tracker.py refresh || {
+            status=$?
+            if [ "$status" -ne 3 ]; then exit "$status"; fi
+            echo "::warning::Partial refresh. Check source status in News Tracker."
+          }
           python export_site.py _site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tracker-history
+          overwrite: true
+          path: data/tracker.sqlite3
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/cache/save@v4
         with:
           path: data/tracker.sqlite3

@@ -11,8 +11,9 @@ from pathlib import Path
 import re
 import sqlite3
 import threading
-from urllib.parse import urljoin, urlsplit
-from urllib.parse import urlencode
+import time
+from http.client import HTTPException
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 import xml.etree.ElementTree as ET
 
 from research import ARXIV_ID, article_urls, download, normalize_names, paper_metadata, read_article
@@ -20,7 +21,7 @@ from research import ARXIV_ID, article_urls, download, normalize_names, paper_me
 ROOT = Path(__file__).resolve().parent
 DB = Path(os.environ.get("KAPI_DB", ROOT / "data" / "tracker.sqlite3"))
 SOURCES = Path(os.environ.get("KAPI_SOURCES", ROOT / "sources.json"))
-RL = re.compile(r"\b(?:RL|RLHF|RLAIF|GRPO|PPO|MDP|DQN|multi-armed bandit|actor.critic|policy gradient|reward model|reinforcement learning|policy optimization)\b", re.I)
+RL = re.compile(r"\b(?:RL|RLHF|RLAIF|RLVR|GRPO|DAPO|GSPO|REINFORCE|PPO|MDP|DQN|multi-armed bandit|actor.critic|policy gradient|reward model|reinforcement learning|policy optimization)\b", re.I)
 LLM = re.compile(
     r"\b(?:llms?|large language models?|language models?|foundation models?|"
     r"generative AI|AI agents?|agentic|reasoning models?|post[- ]training|"
@@ -28,6 +29,7 @@ LLM = re.compile(
     r"Gemini|Gemma|Llama|Qwen|DeepSeek|Mistral|Nemotron|Codex|Grok)\b",
     re.I,
 )
+FETCH_ERRORS = (OSError, HTTPException, EOFError, ValueError, ET.ParseError)
 LOCK = threading.Lock()
 FIELDS = ("key", "kind", "title", "summary", "source", "url", "published", "votes", "tag")
 
@@ -78,14 +80,19 @@ def item(kind, title, summary, source, url, published, votes=0, tag=""):
 def feed_items(source, payload):
     name, kind = source["name"], source["kind"]
     if kind == "trending":
-        for row in json.loads(payload):
-            paper = row["paper"]
+        for record in json.loads(payload):
+            paper = record["paper"]
             title, summary = paper.get("title", ""), paper.get("summary", "")
             if RL.search(title + " " + summary):
-                yield item("paper", title, summary, name,
+                row = item("paper", title, summary, name,
                            "https://huggingface.co/papers/" + paper["id"],
-                           paper.get("publishedAt") or row.get("publishedAt"),
+                           paper.get("publishedAt") or record.get("publishedAt"),
                            int(paper.get("upvotes") or 0), "Daily Papers")
+                if row:
+                    row["authors"] = normalize_names(a.get("name") for a in paper.get("authors", []))
+                    row["stars"] = paper.get("githubStars")
+                    row["code"] = paper.get("githubRepo")
+                    yield row
         return
 
     root = ET.fromstring(payload)
@@ -114,15 +121,62 @@ def feed_items(source, payload):
             summary = summary or f"查看 {name} 的{tag}及改动详情。"
         else:
             tag = {"paper": "预印本", "blog": "技术博客", "news": "LLM 新闻"}[kind]
-        yield item(kind, title, summary, name, urljoin(source["url"], link) if link else "",
+        row = item(kind, title, summary, name, urljoin(source["url"], link) if link else "",
                    field("published", "pubDate", "updated", "date"), tag=tag)
+        if row and kind == "paper":
+            row["authors"] = normalize_names(a.text for a in node.findall("{*}author/{*}name"))
+            row["affiliations"] = normalize_names(a.text for a in node.findall("{*}author/{*}affiliation"))
+        if row:
+            yield row
 
 
-def fetch(source):
-    payload = download(source["url"])
+def read_feed(source):
+    # Some upstreams occasionally serve a challenge page or a truncated XML response.
+    for attempt in range(2):
+        payload = download(source["url"])
+        try:
+            rows = list(feed_items(source, payload))
+            return rows, payload
+        except (ET.ParseError, ValueError):
+            if attempt:
+                raise
+            time.sleep(3)
+
+
+def arxiv_pages(source, previous):
+    parsed = urlsplit(source["url"])
+    params = parse_qs(parsed.query)
+    size = int(params["max_results"][0])
+    # Revisit recent submission dates because announcements can lag over weekends.
+    cutoff = (previous - timedelta(days=4) if previous else now() - timedelta(days=7)).isoformat()
+    collected = {}
+    for start in range(0, size * 20, size):
+        if start:
+            time.sleep(3)
+        params["start"] = [str(start)]
+        url = parsed._replace(query=urlencode(params, doseq=True)).geturl()
+        rows, payload = read_feed(dict(source, url=url, limit=size))
+        root = ET.fromstring(payload)
+        total = int(root.findtext("{*}totalResults", "-1"))
+        if not rows or any(not row["key"].startswith("arxiv:") or not row["published"] for row in rows):
+            raise ValueError("arXiv 未返回有效论文")
+        if len(rows) != len(root.findall("{*}entry")) or int(root.findtext("{*}startIndex", str(start))) != start:
+            raise ValueError("arXiv 分页不完整")
+        collected.update((row["key"], row) for row in rows)
+        if rows[-1]["published"] <= cutoff or 0 <= total <= start + len(rows):
+            return list(collected.values())
+        if len(rows) != size:
+            raise ValueError("arXiv 返回短页，等待下次补采")
+    raise ValueError("arXiv 回溯超出分页上限")
+
+
+def fetch(source, previous=None):
+    if source.get("paginate"):
+        return arxiv_pages(source, previous), set(), 0
+    missed = 0
     paper_ids = list(source.get("papers", []))
     if source["kind"] == "company":
-        articles = article_urls(source, payload)
+        articles = article_urls(source, download(source["url"]))
         rows = []
         if not articles:
             raise ValueError("No official article links found")
@@ -132,7 +186,8 @@ def fetch(source):
                 url = jobs[job]
                 try:
                     title, summary, published, ids = job.result()
-                except (OSError, ValueError):
+                except FETCH_ERRORS:
+                    missed += 1
                     continue
                 paper_ids.extend(ids)
                 kind = "blog" if "/blog/" in urlsplit(url).path else "news"
@@ -140,16 +195,18 @@ def fetch(source):
                            tag="官方博客" if kind == "blog" else "官方新闻")
                 if row:
                     rows.append(row)
+                else:
+                    missed += 1
         if not rows:
             raise ValueError("No official articles could be read")
     else:
-        rows = [row for row in feed_items(source, payload) if row]
+        rows, payload = read_feed(source)
         if source["kind"] == "trending":
             for row in rows:
                 row["key"] = "arxiv:" + re.sub(r"v\d+$", "", row["url"].rsplit("/", 1)[-1])
         if source.get("papers"):
             paper_ids.extend(ARXIV_ID.findall(payload.decode("utf-8", errors="replace"))[:12])
-    return rows, set(paper_ids)
+    return rows, set(paper_ids), missed
 
 
 def connect():
@@ -167,6 +224,14 @@ def connect():
         CREATE TABLE IF NOT EXISTS paper_companies (
             key TEXT NOT NULL, company TEXT NOT NULL, PRIMARY KEY (key, company)
         );
+        CREATE TABLE IF NOT EXISTS checkpoints (name TEXT PRIMARY KEY, checked TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS paper_details (
+            key TEXT PRIMARY KEY, authors TEXT, affiliations TEXT, stars INTEGER, code TEXT
+        );
+        CREATE TABLE IF NOT EXISTS metrics (
+            key TEXT, day TEXT, votes INTEGER, stars INTEGER, citations INTEGER, provider TEXT,
+            PRIMARY KEY (key, day)
+        );
         CREATE TABLE IF NOT EXISTS paper_metadata (
             key TEXT PRIMARY KEY, institutions TEXT NOT NULL, citation_count INTEGER,
             citation_source TEXT NOT NULL, citation_url TEXT NOT NULL, checked TEXT NOT NULL
@@ -183,6 +248,16 @@ def save_items(conn, rows):
             url=excluded.url, published=excluded.published, votes=excluded.votes, tag=excluded.tag
         WHERE items.tag != 'Daily Papers' OR excluded.tag = 'Daily Papers'
     """, rows)
+    conn.executemany("""
+        INSERT INTO paper_details VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(key) DO UPDATE SET
+            authors=COALESCE(excluded.authors, authors),
+            affiliations=COALESCE(excluded.affiliations, affiliations),
+            stars=COALESCE(excluded.stars, stars),
+            code=COALESCE(excluded.code, code)
+    """, [(row["key"], json.dumps(row["authors"]) if row.get("authors") else None,
+           json.dumps(row["affiliations"]) if row.get("affiliations") else None,
+           row.get("stars"), row.get("code")) for row in rows if row["kind"] == "paper"])
 
 
 def save_company_papers(conn, companies, report):
@@ -194,7 +269,9 @@ def save_company_papers(conn, companies, report):
             url = "https://export.arxiv.org/api/query?" + urlencode(
                 {"id_list": ",".join(ids), "max_results": len(ids)})
             source = {"name": "arXiv", "kind": "paper", "url": url, "limit": len(ids)}
-            rows = [row for row in feed_items(source, download(url)) if row and row["key"][6:] in ids]
+            time.sleep(3)
+            batch, _ = read_feed(source)
+            rows = [row for row in batch if row["key"][6:] in ids]
             save_items(conn, rows)
             found.update(row["key"] for row in rows)
             conn.commit()
@@ -203,13 +280,49 @@ def save_company_papers(conn, companies, report):
             for key in keys if "arxiv:" + key in found
         ]
         conn.executemany("INSERT OR IGNORE INTO paper_companies VALUES (?, ?)", names)
-        ok, detail = bool(found), f"{len(found)} 篇公司相关预印本"
-    except (OSError, ValueError, ET.ParseError) as error:
+        ok, detail = len(found) == len(pending), f"{len(found)}/{len(pending)} 篇公司相关预印本"
+    except FETCH_ERRORS as error:
         ok, detail = False, str(error)
     conn.execute("INSERT OR REPLACE INTO status VALUES (?,?,?,?)",
                  ("公司论文 · arXiv", now().isoformat(), ok, detail))
+    if ok:
+        conn.execute("INSERT OR REPLACE INTO checkpoints VALUES (?, ?)", ("公司论文 · arXiv", now().isoformat()))
     report["公司论文 · arXiv"] = ok
     conn.commit()
+
+
+def refresh_daily_papers(conn, current):
+    # Papers disappear from the daily list quickly. Revisit recently featured IDs.
+    rows = conn.execute("""
+        SELECT key FROM items WHERE tag='Daily Papers' AND published >= ?
+        ORDER BY published DESC LIMIT 50
+    """, ((now() - timedelta(days=10)).isoformat(),))
+    keys = [row["key"] for row in rows if row["key"] not in current]
+
+    def lookup(key):
+        paper = json.loads(download("https://huggingface.co/api/papers/" + key[6:], attempts=1))
+        if key != "arxiv:" + paper["id"]:
+            raise ValueError("Unexpected paper ID")
+        return paper
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        jobs = {pool.submit(lookup, key): key for key in keys}
+        for job in concurrent.futures.as_completed(jobs):
+            try:
+                paper = job.result()
+                authors = normalize_names(author.get("name") for author in paper.get("authors") or [])
+                votes = int(paper["upvotes"])
+            except (*FETCH_ERRORS, KeyError, TypeError, AttributeError):
+                continue
+            conn.execute("UPDATE items SET votes=? WHERE key=?", (votes, jobs[job]))
+            conn.execute("""
+                INSERT INTO paper_details VALUES (?, ?, NULL, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET
+                    authors=COALESCE(excluded.authors, authors),
+                    stars=COALESCE(excluded.stars, stars), code=COALESCE(excluded.code, code)
+            """, (jobs[job], json.dumps(authors) if authors else None,
+                  paper.get("githubStars"), paper.get("githubRepo")))
+            conn.commit()
 
 
 def refresh_paper_metadata(conn):
@@ -219,12 +332,15 @@ def refresh_paper_metadata(conn):
         WHERE i.kind = 'paper' AND i.key LIKE 'arxiv:%' AND (m.checked IS NULL OR m.checked < ?)
         ORDER BY m.checked IS NULL DESC,
                  EXISTS (SELECT 1 FROM paper_companies c WHERE c.key = i.key) DESC,
-                 i.published DESC LIMIT 55
+                 m.checked ASC, i.published DESC LIMIT 90
     """, (threshold,))]
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
         jobs = {pool.submit(paper_metadata, key[6:]): key for key in keys}
         for job in concurrent.futures.as_completed(jobs):
-            institutions, count, source, url, observed = job.result()
+            try:
+                institutions, count, source, url, observed = job.result()
+            except (KeyError, TypeError, AttributeError, ValueError):
+                continue
             if not observed:
                 continue
             conn.execute("""
@@ -245,19 +361,28 @@ def sync():
         return None
     try:
         sources = json.loads(SOURCES.read_text())
-        report, companies = {}, {}
+        report, companies, daily = {}, {}, set()
         with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool, connect() as conn:
-            jobs = {pool.submit(fetch, source): source for source in sources}
+            start = now()
+            previous = {row["name"]: datetime.fromisoformat(row["checked"])
+                        for row in conn.execute("SELECT * FROM checkpoints")}
+            jobs = {pool.submit(fetch, src, previous.get(src["name"])): src for src in sources}
             for job in concurrent.futures.as_completed(jobs):
                 source = jobs[job]
                 name = source["name"]
                 try:
-                    rows, paper_ids = job.result()
-                except (OSError, ValueError, ET.ParseError) as error:
+                    rows, paper_ids, missed = job.result()
+                except (*FETCH_ERRORS, KeyError, TypeError, AttributeError) as error:
                     report[name], detail = False, str(error)
                     paper_ids = set(source.get("papers", []))
                 else:
-                    report[name], detail = True, f"{len(rows)} 条相关资讯"
+                    report[name], detail = not missed, f"{len(rows)} 条相关资讯"
+                    if source["kind"] == "trending":
+                        daily.update(row["key"] for row in rows)
+                    if missed:
+                        detail += f"，{missed} 篇读取失败"
+                    else:
+                        conn.execute("INSERT OR REPLACE INTO checkpoints VALUES (?, ?)", (name, start.isoformat()))
                     save_items(conn, rows)
                 if paper_ids:
                     companies[name] = paper_ids
@@ -266,7 +391,18 @@ def sync():
                 conn.commit()
             if companies:
                 save_company_papers(conn, companies, report)
+            if daily:
+                refresh_daily_papers(conn, daily)
             refresh_paper_metadata(conn)
+            conn.execute("""
+                INSERT OR REPLACE INTO metrics
+                SELECT i.key, ?, CASE WHEN i.tag = 'Daily Papers' THEN i.votes END,
+                       d.stars, m.citation_count, m.citation_source
+                FROM items i LEFT JOIN paper_details d ON d.key=i.key
+                LEFT JOIN paper_metadata m ON m.key=i.key
+                WHERE i.kind='paper' AND i.published >= ?
+            """, (start.date().isoformat(), (start - timedelta(days=35)).isoformat()))
+            conn.execute("DELETE FROM metrics WHERE day < ?", ((start.date() - timedelta(days=8)).isoformat(),))
         return report
     finally:
         LOCK.release()
@@ -293,6 +429,31 @@ def dashboard():
             entry.update(institutions=normalize_names(json.loads(info.get("institutions", "[]"))),
                          citations=info.get("citation_count"), citation_source=info.get("citation_source"),
                          citation_url=info.get("citation_url"), companies=companies.get(entry["key"], []))
+        details = {row["key"]: row for row in conn.execute("SELECT * FROM paper_details")}
+        baseline = {}
+        for sample in conn.execute("SELECT * FROM metrics WHERE day >= ? AND day < ? ORDER BY day",
+                                   ((now().date()-timedelta(days=7)).isoformat(), now().date().isoformat())):
+            baseline.setdefault(sample["key"], sample)
+        for entry in entries:
+            if entry["kind"] != "paper":
+                continue
+            extra = details.get(entry["key"])
+            if extra:
+                entry["authors"] = json.loads(extra["authors"] or "[]")
+                entry["institutions"] = normalize_names(entry["institutions"] + json.loads(extra["affiliations"] or "[]"))
+                entry.update(stars=extra["stars"], code=extra["code"])
+            prior = baseline.get(entry["key"])
+            if prior:
+                growth = {}
+                for field in ("votes", "stars", "citations"):
+                    if field == "citations" and prior["provider"] != entry["citation_source"]:
+                        continue
+                    if entry.get(field) is not None and prior[field] is not None:
+                        growth[field] = max(0, entry[field] - prior[field])
+                entry.update(growth=growth, baseline=prior["day"])
+        previous = dict(conn.execute("SELECT name, checked FROM checkpoints"))
+        for source in sources:
+            source["last_success"] = previous.get(source["name"])
         statuses = [dict(row) for row in conn.execute("SELECT * FROM status ORDER BY name")]
     by_name = {status["name"]: status for status in statuses}
     return {
@@ -337,6 +498,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlsplit(self.path).path
         files = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "application/javascript"),
+                 "/ranking.js": ("ranking.js", "application/javascript"),
                  "/style.css": ("style.css", "text/css")}
         if path == "/api/feed":
             self.send_json(dashboard())
@@ -370,7 +532,7 @@ def main():
     if args.command == "refresh":
         result = sync()
         print(json.dumps(result, ensure_ascii=False))
-        return 0 if result and all(result.values()) else 1
+        return 0 if result and all(result.values()) else 3
     with ThreadingHTTPServer((args.host, args.port), Handler) as server:
         if args.every:
             threading.Thread(target=schedule, args=(args.every, not args.no_initial_refresh), daemon=True).start()

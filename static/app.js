@@ -1,7 +1,7 @@
 "use strict";
 
 const views = {
-  all: "资讯动态", news: "LLM 新闻", paper: "论文", blog: "技术博客",
+  digest: "今日精选", all: "资讯动态", news: "LLM 新闻", paper: "论文", blog: "技术博客",
   repo: "开源仓库", saved: "我的收藏", sources: "订阅源"
 };
 const batchSize = 16;
@@ -9,7 +9,16 @@ const staticSite = document.documentElement.dataset.mode === "static";
 const el = id => document.getElementById(id);
 const expanded = new Set();
 let data = {items: [], sources: []};
-let view = "all";
+const params = new URLSearchParams(location.search);
+const controls = ["search", "topic", "period", "company", "sort"];
+for (const label of ranking.labels) el("topic").add(new Option(label, label));
+for (const id of controls) {
+  const value = params.get(id);
+  if (value && (id === "search" || Array.from(el(id).options).some(option => option.value === value))) {
+    el(id).value = value;
+  }
+}
+let view = Object.hasOwn(views, params.get("view")) ? params.get("view") : "digest";
 let limit = batchSize;
 let notice = "";
 let refreshing = false;
@@ -44,12 +53,27 @@ function date(value, time = false) {
 
 function navigate(next) {
   view = next;
+  el("ranking").open = false;
   limit = batchSize;
   for (const button of document.querySelectorAll("[data-view]")) {
     if (button.dataset.view === view) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   }
   render();
+}
+
+function saveFilters() {
+  const state = new URLSearchParams();
+  if (view !== "digest") state.set("view", view);
+  if (view !== "digest" && view !== "sources") {
+    for (const id of controls) {
+      const control = el(id);
+      if (!control.hidden && control.value && !(id === "sort" && control.value === "recent")) {
+        state.set(id, control.value);
+      }
+    }
+  }
+  history.replaceState(null, "", location.pathname + (state.size ? "?" + state : ""));
 }
 
 function bookmark(item) {
@@ -89,12 +113,34 @@ function article(item) {
         item.citations.toLocaleString("zh-CN") + " 次引用 · " + item.citation_source));
     }
   }
+  if (item.stars != null && item.code) metadata.append(link(item.code, item.stars + " Star"));
+  if (item.growth) {
+    const gains = [["votes", "赞"], ["stars", "Star"], ["citations", "引用"]]
+      .filter(([key]) => item.growth[key] > 0)
+      .map(([key, label]) => "+" + item.growth[key] + " " + label);
+    if (gains.length) metadata.append(node("span", "delta", "自 " + item.baseline.slice(5) + " " + gains.join(" · ")));
+  }
   const title = node("h3");
   title.append(link(item.url, item.title));
   content.append(metadata, title);
   if (item.kind === "paper") {
+    const details = node("div", "paper-links");
+    if (/^arxiv:\d{4}\.\d{4,5}$/.test(item.key)) {
+      const id = item.key.slice(6);
+      details.append(link("https://arxiv.org/abs/" + id, "arXiv " + id),
+        link("https://arxiv.org/pdf/" + id, "PDF"));
+    }
+    if (item.code) details.append(link(item.code, "代码"));
+    for (const label of ranking.topics(item).slice(0, 2)) details.append(node("span", "", label));
+    content.append(details);
     const institutions = (item.institutions || []).join(" · ");
     const companies = (item.companies || []).join(" · ");
+    if (item.authors?.length) {
+      const authors = node("div", "affiliation", item.authors.slice(0, 3).join(", ") +
+        (item.authors.length > 3 ? " 等 " + item.authors.length + " 人" : ""));
+      authors.title = item.authors.join(", ");
+      content.append(authors);
+    }
     if (institutions) {
       const affiliation = node("div", "affiliation", institutions);
       affiliation.title = institutions;
@@ -104,7 +150,20 @@ function article(item) {
     }
     if (companies) content.append(node("div", "affiliation", "公司追踪 · " + companies));
   }
-  if (item.summary) content.append(node("p", "", item.summary));
+  if (item.summary) {
+    const summary = node("p", "", item.summary);
+    content.append(summary);
+    if (item.summary.length > 140) {
+      const toggle = node("button", "repo-action", "展开摘要");
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.onclick = () => {
+        const open = summary.classList.toggle("full");
+        toggle.textContent = open ? "收起摘要" : "展开摘要";
+        toggle.setAttribute("aria-expanded", open);
+      };
+      content.append(toggle);
+    }
+  }
   row.append(content, bookmark(item));
   return row;
 }
@@ -153,6 +212,7 @@ function sourceRow(source) {
   const row = node("article", "source-row");
   const content = node("div");
   const title = link(source.url, source.name);
+  if (!source.ok && source.last_success) content.append(node("p", "", "上次成功 " + date(source.last_success, true)));
   const status = !source.checked ? "待更新" : source.ok ? "同步成功" : "同步失败";
   const kind = {trending: views.paper, company: "官方发布" }[source.kind] || views[source.kind];
   content.append(title, node("p", "", [kind, source.detail, date(source.checked, true)].filter(Boolean).join(" · ")));
@@ -180,6 +240,27 @@ function collectRows(items, query) {
   return rows.sort((a, b) => b.date.localeCompare(a.date));
 }
 
+function renderDigest(entries, now) {
+  const sections = ranking.highlights(data.items, now);
+  const total = sections.reduce((n, [, items]) => n + items.length, 0);
+  el("count").textContent = "近 7 天 · " + total + " 条精选";
+  entries.replaceChildren();
+  const targets = {"论文精选": "paper", "框架发布": "repo", "技术与公司动态": "all"};
+  for (const [title, items] of sections) {
+    const heading = node("div", "section-title");
+    const more = node("button", "repo-action", "查看全部 →");
+    more.onclick = () => {
+      for (const id of controls) el(id).value = id === "sort" ? "recent" : "";
+      navigate(targets[title]);
+      window.scrollTo(0, 0);
+    };
+    heading.append(node("h2", "", title), more);
+    entries.append(heading, ...items.map(article));
+  }
+  if (!total) entries.append(node("div", "empty", data.items.length ?
+    "近 7 天暂无精选，可切换至全部查看历史。" : "正在读取资讯…"));
+}
+
 function render() {
   const checked = data.sources.filter(source => source.checked);
   const latest = checked.map(source => source.checked).sort().at(-1);
@@ -191,12 +272,14 @@ function render() {
   el("refresh").hidden = staticSite;
   el("refresh").disabled = data.syncing || refreshing;
   el("refresh-label").textContent = el("refresh").disabled ? "更新中…" : "立即更新";
-  el("filters").hidden = view === "sources";
+  el("filters").hidden = ["sources", "digest"].includes(view);
+  el("topic").hidden = view === "repo";
   el("ranking").hidden = view === "sources";
   el("sort").hidden = view !== "paper";
   const companySelect = el("company");
-  const selected = companySelect.value;
-  const companies = data.sources.filter(source => source.kind === "company" || source.papers?.length);
+  const selected = companySelect.options.length === 1 ? params.get("company") : companySelect.value;
+  const companies = data.sources.filter(source => !source.company &&
+    (source.kind === "company" || source.papers?.length || ["OpenAI", "Google DeepMind", "Google Gemini", "NVIDIA Developer"].includes(source.name)));
   if (companies.map(source => source.name).join("|") !== Array.from(companySelect.options).slice(1).map(option => option.value).join("|")) {
     companySelect.replaceChildren(new Option("所有公司", ""),
       ...companies.map(source => new Option(source.name, source.name)));
@@ -208,6 +291,12 @@ function render() {
 
   const entries = el("entries");
   el("more").hidden = true;
+  if (data.sources.length) saveFilters();
+  const now = staticSite && latest ? Date.parse(latest) : Date.now();
+  if (view === "digest") {
+    renderDigest(entries, now);
+    return;
+  }
   if (view === "sources") {
     el("count").textContent = data.sources.length + " 个订阅源";
     entries.replaceChildren(...data.sources.map(sourceRow));
@@ -216,22 +305,23 @@ function render() {
   }
 
   const query = el("search").value.trim().toLowerCase();
-  const items = data.items.filter(item =>
+  const period = Number(el("period").value);
+  const topic = el("topic").hidden ? "" : el("topic").value;
+  const companySources = new Set(data.sources.filter(s => (s.company || s.name) === company).map(s => s.name));
+  let items = data.items.filter(item =>
+    ranking.within(item, period, now) &&
+    (!topic || ranking.topics(item).includes(topic)) &&
     (view === "all" || (view === "saved" ? saved.has(item.key) : item.kind === view)) &&
-    (!company || item.source === company || item.companies?.includes(company)) &&
-    (!query || [item.title, item.summary, item.source, item.tag,
+    (!company || companySources.has(item.source) || item.companies?.includes(company)) &&
+    (!query || [item.title, item.summary, item.source, item.tag, item.key, item.url, ...(item.authors || []),
       ...(item.institutions || []), ...(item.companies || [])].join(" ").toLowerCase().includes(query)));
-  if (view === "paper") {
-    if (el("sort").value === "popular") items.sort((a, b) => b.votes - a.votes);
-    if (el("sort").value === "citations") items.sort((a, b) => (b.citations ?? -1) - (a.citations ?? -1));
-  }
-
-  const rows = collectRows(items, query || company);
+  if (view === "paper") items = ranking.papers(items, el("sort").value, now);
+  const rows = collectRows(items, query || company || period);
   el("count").textContent = view === "repo" ? rows.length + " 个仓库 · " + items.length + " 条动态" :
     items.length + " 条资讯";
   entries.replaceChildren(...rows.slice(0, limit).map(row => row.item ? article(row.item) : repoGroup(row.source, row.items)));
   if (!rows.length) {
-    const message = query ? "没有匹配的资讯。" : view === "saved" ? "点击星标即可收藏资讯。" :
+    const message = query || company || period || topic || view === "paper" ? "没有匹配的资讯。" : view === "saved" ? "点击星标即可收藏资讯。" :
       data.syncing ? "正在采集资讯…" : "暂未收录资讯。可在订阅源页面查看状态。";
     entries.append(node("div", "empty", message));
   }
@@ -268,8 +358,13 @@ el("refresh").onclick = async () => {
 };
 
 for (const button of document.querySelectorAll("[data-view]")) button.onclick = () => navigate(button.dataset.view);
-el("search").oninput = el("sort").onchange = el("company").onchange = () => { limit = batchSize; render(); };
+for (const id of controls) {
+  el(id).addEventListener(id === "search" ? "input" : "change", () => {
+    limit = batchSize;
+    render();
+  });
+}
 el("more").onclick = () => { limit += batchSize; render(); };
-navigate("all");
+navigate(view);
 load();
 if (!staticSite) setInterval(load, 15000);

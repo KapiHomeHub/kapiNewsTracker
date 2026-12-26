@@ -1,5 +1,10 @@
 """Read official announcement pages and look up arXiv DOI metadata."""
+from datetime import datetime
 from html.parser import HTMLParser
+import gzip
+from http.client import HTTPException
+import time
+from urllib.error import HTTPError
 import json
 import re
 from urllib.parse import quote, urljoin, urlsplit
@@ -8,13 +13,31 @@ from urllib.request import Request, urlopen
 ARXIV_ID = re.compile(r"(?:https?://)?(?:www\.)?arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5})(?:v\d+)?(?:\.pdf)?", re.I)
 
 
-def download(url):
-    request = Request(url, headers={"User-Agent": "NewsTracker/1.1", "Accept": "*/*"})
-    with urlopen(request, timeout=8) as response:
-        content = response.read(6_000_001)
-    if len(content) > 6_000_000:
-        raise ValueError("Response exceeds the 6 MB limit")
-    return content
+def download(url, attempts=3):
+    request = Request(url, headers={"User-Agent": "NewsTracker/1.2", "Accept": "*/*"})
+    for attempt in range(attempts):
+        try:
+            with urlopen(request, timeout=12) as response:
+                stream = response
+                if response.headers.get("Content-Encoding", "").lower() == "gzip":
+                    stream = gzip.GzipFile(fileobj=response)
+                content = stream.read(6_000_001)
+                if len(content) > 6_000_000:
+                    raise ValueError("Response exceeds the 6 MB limit")
+                return content
+        except (OSError, HTTPException, EOFError) as error:
+            if attempt + 1 == attempts:
+                raise
+            delay = 2 ** attempt
+            if isinstance(error, HTTPError):
+                if error.code not in (408, 429, 500, 502, 503, 504):
+                    raise
+                retry = error.headers.get("Retry-After")
+                if retry:
+                    if not retry.isdigit() or int(retry) > 30:
+                        raise
+                    delay = max(delay, int(retry))
+            time.sleep(delay)
 
 
 class Page(HTMLParser):
@@ -84,6 +107,12 @@ def read_article(url):
     title = page.meta.get("og:title") or page.meta.get("twitter:title")
     summary = page.meta.get("description") or page.meta.get("og:description") or ""
     published = page.meta.get("article:published_time") or schema_date(page.schema)
+    if not published and urlsplit(url).hostname == "api-docs.deepseek.com":
+        for href, label in page.links:
+            match = re.search(r"\d{4}/\d{2}/\d{2}", label)
+            if match and urljoin(url, href).rstrip("/") == url.rstrip("/"):
+                published = datetime.strptime(match[0], "%Y/%m/%d").isoformat()
+                break
     report_ids = []
     for href, label in page.links:
         match = ARXIV_ID.search(href)
@@ -102,19 +131,24 @@ def paper_metadata(arxiv_id):
     institutions, count, provider, link = [], None, "", ""
     observed = False
     try:
-        work = json.loads(download("https://api.openalex.org/works/https://doi.org/" + quote(doi, safe="/")))
+        work = json.loads(download("https://api.openalex.org/works/https://doi.org/" + quote(doi, safe="/"), attempts=1))
         institutions = normalize_names(i.get("display_name") for author in work.get("authorships", [])
                                        for i in author.get("institutions", []))
+        if not institutions:
+            institutions = normalize_names(
+                name for author in work.get("authorships", [])
+                for name in author.get("raw_affiliation_strings") or []
+            )
         count = work.get("cited_by_count")
         if count is not None:
             provider, link = "OpenAlex", work.get("id", "")
         observed = True
-    except (OSError, ValueError):
+    except (OSError, HTTPException, EOFError, ValueError):
         pass
 
     if not institutions or count is None:
         try:
-            record = json.loads(download("https://api.datacite.org/dois/" + quote(doi, safe="/")))["data"]["attributes"]
+            record = json.loads(download("https://api.datacite.org/dois/" + quote(doi, safe="/"), attempts=1))["data"]["attributes"]
             creators = record.get("creators", [])
             if not institutions:
                 institutions = normalize_names(
@@ -125,7 +159,7 @@ def paper_metadata(arxiv_id):
             if count is None and record.get("citationCount") is not None:
                 count, provider, link = record["citationCount"], "DataCite", "https://commons.datacite.org/doi.org/" + doi
             observed = True
-        except (OSError, ValueError, KeyError):
+        except (OSError, HTTPException, EOFError, ValueError, KeyError):
             pass
 
     return institutions, count, provider, link, observed

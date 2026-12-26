@@ -35,3 +35,15 @@ python tracker.py serve
 仓库可用 GitHub Actions 构建和发布静态页面。启用仓库 **Settings → Pages → Source → GitHub Actions** 后，工作流会在推送至 `main` 时发布，也会每 6 小时重新采集并发布。可以从 Actions 手动运行「Publish News Tracker」。静态网页保留筛选、排序和浏览器收藏，采集由工作流统一完成。
 
 本机可以执行 `python tracker.py refresh` 后运行 `python export_site.py _site` 生成静态页面。使用 `python -m http.server --directory _site 3001` 在本机预览。
+
+## 精选与热度
+
+首页从近 7 天选取最多 5 篇论文、3 个不同仓库的正式发布和 3 个不同来源的技术或公司动态。公开网页以最新采集时间为时间基准。切换至论文页可以组合时间、研究方向、公司和搜索条件，复制当前链接即可分享筛选结果。搜索支持 arXiv 编号、已采集的作者和机构。
+
+「今日热门」在近 7 天论文中排序，半衰期 1 天。「本周热门」在近 30 天中排序，半衰期 7 天。首页论文使用 3 天半衰期，匹配任一研究方向时权重翻倍。排序规则见 [ranking.js](static/ranking.js)。
+
+- 计数先取 log(1+x)。基础分为 1 加上点赞、关联仓库 Star、索引引用数，权重依次为 2、1、0.5。增长分使用最近 7 天内最早可用的跨日快照，以 2、1、1 加权正增量。缺少信号不加分，跨引用索引不比较增长。总分随发表时间衰减。
+- Daily Papers 提供点赞和部分论文的关联代码与 Star 数。采集器会回查最近 10 天内最多 50 篇已入选的论文。机构来自 arXiv 署名及 OpenAlex、DataCite 元数据。方向由标题与摘要关键词匹配。
+- arXiv 每页 150 篇，首次回溯至少 7 天，后续从上次成功检查向前重叠 4 天。单次最多 20 页，分页异常时保留上次成功时间。对临时网络错误和格式异常会有限重试。
+- Actions 保留 30 天 SQLite 备份，正常构建从最新备份恢复，缓存作为备用。两者均缺失时从公开 feed 恢复条目，历史增量重新累积。部分来源失败时会显示警告并保留历史数据；全部来源失败时停止发布。
+- 运行回归检查使用 `python -m unittest discover -s tests` 和 `node --test tests/*.test.js`。

@@ -1,11 +1,12 @@
 [
   {"name": "Hugging Face Daily Papers", "kind": "trending", "url": "https://huggingface.co/api/daily_papers"},
-  {"name": "arXiv", "kind": "paper", "url": "https://export.arxiv.org/api/query?search_query=%28cat%3Acs.LG+OR+cat%3Acs.AI+OR+cat%3Acs.RO+OR+cat%3Acs.CL%29+AND+%28all%3A%22reinforcement+learning%22+OR+all%3ARLHF+OR+all%3AGRPO%29&sortBy=submittedDate&sortOrder=descending&max_results=25"},
+  {"name": "arXiv", "kind": "paper", "url": "https://export.arxiv.org/api/query?search_query=%28cat%3Acs.LG+OR+cat%3Acs.AI+OR+cat%3Acs.RO+OR+cat%3Acs.CL%29+AND+%28all%3A%22reinforcement+learning%22+OR+all%3ARLHF+OR+all%3AGRPO%29&sortBy=submittedDate&sortOrder=descending&max_results=150", "paginate": true},
   {"name": "Lil’Log", "kind": "blog", "url": "https://lilianweng.github.io/index.xml"},
   {"name": "Berkeley AI Research", "kind": "blog", "url": "https://bair.berkeley.edu/blog/feed.xml"},
   {"name": "Hugging Face Blog", "kind": "blog", "url": "https://huggingface.co/blog/feed.xml"},
   {"name": "MiniMax", "kind": "company", "url": "https://www.minimax.io/news", "article_path": "/(?:blog|news)/[^/]+/?", "papers": ["2501.08313", "2506.13585"]},
   {"name": "DeepSeek", "kind": "company", "url": "https://www.deepseek.com/en/news/", "article_path": "/en/news/[^/]+/?", "papers": ["2501.12948", "2412.19437", "2402.03300"]},
+  {"name": "DeepSeek API", "company": "DeepSeek", "kind": "company", "url": "https://api-docs.deepseek.com/updates/", "article_path": "/news/news[0-9]+/?"},
   {"name": "Qwen（阿里巴巴）", "kind": "blog", "url": "https://qwenlm.github.io/blog/index.xml", "papers": ["2505.09388", "2412.15115"]},
   {"name": "Anthropic", "kind": "company", "url": "https://www.anthropic.com/news", "article_path": "/news/(?!(?:announcements|features|safeguards|policy|research|stories)/?$)[^/]+/?", "papers": ["2212.08073", "2412.14093"]},
   {"name": "OpenAI", "kind": "news", "url": "https://openai.com/news/rss.xml"},

@@ -91,3 +91,21 @@ main { padding-block: 38px 56px; }
   .filters { flex-wrap: wrap; }
   .search { flex-basis: 100%; max-width: none; }
 }
+
+.filters { flex-wrap: wrap; justify-content: flex-start; }
+.filters select { min-width: 0; max-width: 100%; }
+.section-title { display: flex; justify-content: space-between; align-items: center; padding: 9px 20px; background: #f1f4fb; }
+.section-title:first-child { border-radius: 10px 10px 0 0; }
+.section-title h2 { margin: 0; font-size: 14px; font-weight: 700; }
+.paper-links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0; font-size: 12px; color: var(--muted); }
+.paper-links a { color: var(--accent); }
+.paper-links a:hover { text-decoration: underline; }
+.entry p.full { display: block; }
+.delta { color: #236751; }
+@media (max-width: 620px) {
+  .nav { flex-wrap: wrap; gap: 4px 16px; }
+  .nav button { padding-block: 6px; }
+  .filters select { flex: 1 1 40%; }
+  .section-title { padding-inline: 12px; }
+  .entry { gap: 4px; }
+}
