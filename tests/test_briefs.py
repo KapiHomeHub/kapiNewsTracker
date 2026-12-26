@@ -32,6 +32,15 @@ class BriefTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             briefs.validate(self.raw, self.quotes[:2] + ["We will test 115 cases."], self.url)
 
+    def test_keep_only_verified_fields(self):
+        raw = dict(self.raw, method=dict(ref=2, zh="GRPO 先屏蔽异常对数比。"),
+                   result=dict(ref=3, zh="CPU 测试通过 999 项。"))
+        brief = briefs.checked_brief(raw, self.quotes, self.url, "Fix GRPO")
+        self.assertIsNone(brief["result"])
+        self.assertEqual(brief["method"]["quotes"], ["Fix GRPO", self.quotes[1]])
+        with self.assertRaises(ValueError):
+            briefs.checked_brief(raw, self.quotes, self.url, "Fix PPO")
+
     def test_missing_results_and_markdown_templates(self):
         body = "\n".join(["### Intro", self.quotes[0], "<!-- templated instructions -->",
                           "- [ ] 200 tests passed", self.quotes[1], "> [!NOTE]", self.quotes[2]])

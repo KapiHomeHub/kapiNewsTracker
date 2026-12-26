@@ -63,7 +63,7 @@ def terms(text):
     return set(re.findall(r"(?<![a-zA-Z])(?:[A-Z]{2,}[A-Za-z0-9]*|[a-z]+_[a-z_]+)(?![a-zA-Z])", text))
 
 
-def validate(raw, quotes, url):
+def validate(raw, quotes, url, title=""):
     """Only publish claims with resolvable references and supported numbers."""
     brief = {"url": url, "model": MODEL}
     for field in FIELDS:
@@ -78,7 +78,12 @@ def validate(raw, quotes, url):
         text = chinese(obj["zh"])
         if set(NUMBERS.findall(text)).difference(NUMBERS.findall(quote.replace(r"\%", "%"))):
             raise ValueError("Unquoted number")
-        if any(term.casefold() not in quote.casefold() for term in terms(text)):
+        supporting = [quote]
+        # A PR description often uses "this change" and names the backend only in the title.
+        if field != "result" and title and title != quote and any(
+                term.casefold() not in quote.casefold() for term in terms(text)):
+            supporting.insert(0, title)
+        if any(term.casefold() not in " ".join(supporting).casefold() for term in terms(text)):
             raise ValueError("Unquoted technical term")
         if field == "result" and re.search(
                 r"\b(?:we aim|will (?:test|evaluate)|expected to|should improve|not (?:yet )?(?:run|tested)|"
@@ -88,7 +93,7 @@ def validate(raw, quotes, url):
                 r"achiev|outperform|improv|experiment|results?|evaluat|accuracy|benchmarks?|pass(?:ed)?\b|"
                 r"fail(?:ed)?\b|produced|reproduction|speedup|observed|measured|compared|reduc(?:ed|es)|\d+%", quote, re.I):
             raise ValueError("Insufficient results evidence")
-        brief[field] = {"text": text, "quotes": [quote]}
+        brief[field] = {"text": text, "quotes": supporting}
     if brief["problem"]["text"] == brief["method"]["text"]:
         raise ValueError("Missing method")
     practice = chinese(raw["practice"])
@@ -125,7 +130,16 @@ def generate(model, title, body, url):
     prompt = ("<|im_start|>system\n" + system + "<|im_end|>\n<|im_start|>user\n" +
               title.replace("<|", "")[:240] + "\n" + source + "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n")
     output = llm(prompt, temperature=0, grammar=grammar, max_tokens=440, seed=7)
-    return validate(json.loads(output["choices"][0]["text"]), quotes, url)
+    return checked_brief(json.loads(output["choices"][0]["text"]), quotes, url, title)
+
+
+def checked_brief(raw, quotes, url, title):
+    # An unsupported outcome must not be displayed. Revalidate all other fields
+    # independently rather than losing a source-backed problem and method.
+    try:
+        return validate(raw, quotes, url, title)
+    except ValueError:
+        return validate(dict(raw, result={"ref": 0, "zh": ""}), quotes, url, title)
 
 
 def shortlist(snapshot):
@@ -184,7 +198,7 @@ def run(model_path, limit):
             conn.commit()
             try:
                 url, body = original(item, papers)
-                brief = generate(model, item["title"], body, url)
+                brief = generate(model, re.sub(r"^#\d+\s+", "", item["title"]), body, url)
             except (*tracker.FETCH_ERRORS, KeyError, TypeError, RuntimeError) as err:
                 print("Skipped", item["key"], type(err).__name__, flush=True)
                 continue

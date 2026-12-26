@@ -1710,5 +1710,29 @@
       ]
     },
     "practice": "在多奖励 GRPO 中构造分项不同但总分相等的样本，再用相邻浮点数做对照，检查零优势与首步梯度。"
+  },
+  "https://github.com/verl-project/verl/pull/9545": {
+    "url": "https://github.com/verl-project/verl/pull/9545",
+    "problem": {
+      "text": "vLLM 与 SGLang 的 rollout 服务各自管理权重同步、KV 缓存和请求暂停，两套控制接口需要统一。",
+      "quotes": [
+        "Introduces a pure-Python `BaseRolloutHttpServer` control-plane base class shared by `vLLMHttpServer` and `SGLangHttpServer`, unifying weight-sync / KV-cache / request-pause control-plane semantics across rollout backends"
+      ]
+    },
+    "method": {
+      "text": "引入共享基类 BaseRolloutHttpServer，统一权重恢复、缓存释放和暂停请求等接口，并校验分片同步操作。",
+      "quotes": [
+        "Provide shared `set_global_steps()` and `sharded_p2p_rpc(op, payload)` with `node_rank == 0` gating, op validation (`prepare`, `init`, `apply`, `finalize`, `close`), and backend hook `_dispatch_sharded_p2p()`.",
+        "Standardize abstract control-plane methods: `resume_weights()`, `clear_kv_cache()`, `release_kv_cache()`, `resume_kv_cache()`, `abort_all_requests(*, reject_request: bool = False)`, and `resume_generation()`."
+      ]
+    },
+    "result": {
+      "text": "作者在 NVIDIA H20 环境中报告，vLLM 0.34.0 容器通过 332 项测试，SGLang 0.5.23 容器通过 229 项、跳过 1 项。两组均无失败。",
+      "quotes": [
+        "Verified on NVIDIA H20 **vLLM 0.34.0** container (**332 passed, 0 failed**)",
+        "Verified on NVIDIA H20 **SGLang 0.5.23** container (**229 passed, 1 skipped, 0 failed**)"
+      ]
+    },
+    "practice": "切换 rollout 后端时，用同一套用例检查暂停采样、更新权重、清空缓存和恢复生成的顺序，特别覆盖在途请求。"
   }
 }
