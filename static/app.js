@@ -5,13 +5,17 @@ const views = {
   following: "我的关注", companies: "公司追踪", model: "模型", pr: "重要 PR",
   repo: "开源仓库", saved: "我的收藏", sources: "订阅源"
 };
-const batchSize = 16;
+const batchSize = 10;
+const parentView = {all: "digest", news: "companies", model: "companies", pr: "repo", saved: "following", sources: "following"};
+let lastVisit = "";
+try { lastVisit = localStorage.getItem("kapi.lastVisit") || ""; } catch {}
+const isNew = item => Boolean(lastVisit && item.first_seen && item.first_seen > lastVisit);
 const staticSite = document.documentElement.dataset.mode === "static";
 const el = id => document.getElementById(id);
 const expanded = new Set();
 let data = {items: [], sources: []};
 const params = new URLSearchParams(location.search);
-const controls = ["search", "topic", "period", "company", "sort", "type", "impact", "repository", "read"];
+const controls = ["search", "topic", "period", "company", "sort", "type", "impact", "repository", "read", "tier", "scope", "category"];
 for (const label of ranking.labels) el("topic").add(new Option(label, label));
 for (const id of controls) {
   const value = params.get(id);
@@ -20,6 +24,7 @@ for (const id of controls) {
   }
 }
 let view = Object.hasOwn(views, params.get("view")) ? params.get("view") : "digest";
+if (view === "repo" && params.get("type") === "pr") view = "pr";
 let limit = batchSize;
 let notice = "";
 let refreshing = false;
@@ -161,6 +166,10 @@ function updateReading() {
   el("mark").disabled = !unread.length;
   el("mark").textContent = unread.length ? "本页 " + unread.length + " 条标为已读" : "本页标为已读";
   el("undo").hidden = !lastBatch.length;
+  if (view === "digest") {
+    const count = [...el("entries").querySelectorAll(".entry:not(.is-read)")].length;
+    el("count").textContent = el("count").textContent.replace(/\d+ 未读/, count + " 未读");
+  }
   return unread;
 }
 el("mark").onclick = () => {
@@ -238,8 +247,11 @@ function navigate(next) {
   view = next;
   el("ranking").open = false;
   limit = batchSize;
+  const parent = parentView[view] || view;
   for (const button of document.querySelectorAll("[data-view]")) {
-    if (button.dataset.view === view) button.setAttribute("aria-current", "page");
+    const group = button.dataset.group;
+    button.hidden = Boolean(group && group !== parent);
+    if (button.dataset.view === (group ? view : parent)) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   }
   render();
@@ -251,7 +263,7 @@ function saveFilters() {
   if (view !== "digest" && view !== "sources") {
     for (const id of controls) {
       const control = el(id);
-      if (!control.hidden && control.value && !(id === "sort" && control.value === "recent")) {
+      if (!control.hidden && control.value && !(id === "sort" && control.value === "recommended")) {
         state.set(id, control.value);
       }
     }
@@ -286,7 +298,12 @@ function article(item) {
   const content = node("div");
   const metadata = node("div", "eyeline");
   metadata.append(node("span", "kind", views[item.kind]), node("span", "", item.source));
-  if (item.kind === "pr") metadata.append(node("span", "delta", "已合并 · " + item.tag));
+  if (isNew(item)) metadata.append(node("span", "delta", "新增"));
+  if (item.kind === "pr") {
+    const pr = curation.pull(item);
+    metadata.append(node("span", "level level-" + pr.level, pr.label), node("span", "", "已合并"));
+  }
+  if (["blog", "news"].includes(item.kind)) metadata.append(node("span", "", curation.story(item)));
   if (item.kind === "model") metadata.append(node("span", "", "Hugging Face 创建"));
   if (item.published) metadata.append(node("span", "", date(item.published)));
   if (item.kind === "paper") {
@@ -306,7 +323,8 @@ function article(item) {
     if (gains.length) metadata.append(node("span", "delta", "自 " + item.baseline.slice(5) + " " + gains.join(" · ")));
   }
   const title = node("h3");
-  title.append(link(item.url, item.title));
+  const modelGroup = item.related && item.kind === "model" && item.related.every(i => i.kind === "model");
+  title.append(link(item.url, modelGroup ? curation.modelName(item.title) : item.title));
   content.append(metadata, title);
   if (item.kind === "paper") {
     const details = node("div", "paper-links");
@@ -316,7 +334,12 @@ function article(item) {
         link("https://arxiv.org/pdf/" + id, "PDF"));
     }
     if (item.code) details.append(link(item.code, "代码"));
-    for (const label of ranking.topics(item).slice(0, 2)) details.append(node("span", "", label));
+    if (view === "digest" || (view === "paper" && el("sort").value === "recommended")) {
+      const signals = ranking.recommendation(item, referenceTime()).reasons;
+      if (signals.length) details.append(node("span", "delta", signals.join(" · ")));
+    } else {
+      for (const label of ranking.topics(item).slice(0, 2)) details.append(node("span", "", label));
+    }
     content.append(details);
     const institutions = (item.institutions || []).join(" · ");
     const companies = (item.companies || []).join(" · ");
@@ -335,7 +358,13 @@ function article(item) {
     }
     if (companies) content.append(node("div", "affiliation", "公司追踪 · " + companies));
   }
-  if (item.summary) {
+  if (item.kind === "pr" && (item.summary || item.evidence?.paths?.length)) {
+    const details = node("details", "evidence");
+    details.append(node("summary", "", "查看 PR 描述与改动线索"));
+    if (item.summary) details.append(node("p", "full", item.summary));
+    for (const path of item.evidence?.paths || []) details.append(node("div", "hint", path));
+    content.append(details);
+  } else if (item.summary) {
     const summary = node("p", "", item.summary);
     content.append(summary);
     if (item.summary.length > 140) {
@@ -355,40 +384,78 @@ function article(item) {
   }
   row.append(content);
   row.append(actions(item, row));
+  if (item.related) {
+    const group = node("details", "event-links");
+    const heading = node("summary", "", (modelGroup ? "模型格式" : "相关来源") + " · " + (item.related.length + 1));
+    const list = node("ul", "repo-updates");
+    group.append(heading, list);
+    group.ontoggle = () => {
+      list.replaceChildren();
+      if (group.open) {
+        const original = node("li");
+        original.append(link(item.url, item.source + " · " + item.title));
+        original.firstChild.onclick = () => {
+          if (!read.has(item.key)) row.querySelector(".read-toggle").click();
+        };
+        list.append(original, ...item.related.map(updateRow));
+      }
+      updateReading();
+    };
+    content.append(group);
+  }
   return row;
 }
 
-function repoGroup(source, items) {
+function updateRow(item) {
+  const row = node("li");
+  const content = node("div");
+  content.append(link(item.url, item.title),
+    node("div", "repo-meta", [item.source, item.tag, date(item.published)].filter(Boolean).join(" · ")));
+  row.append(content, actions(item, row));
+  return row;
+}
+
+function repoGroup(source, items, now, filtered) {
   const group = node("section", "repository");
   const heading = node("div", "repo-head");
   const title = node("h3");
-  const homepage = source.url.replace(/\/(?:releases\.atom|commits\/[^?]+\.atom)(?:\?.*)?$/, "");
+  const homepage = source.url.split(/\/(?:releases\.atom|commits\/)/)[0];
   title.append(link(homepage, source.name));
-  heading.append(title, node("span", "repo-meta", items.length + " 条动态"));
-  heading.append(followButton("repos", source.name));
+  const stable = curation.latest(items);
+  const history = items.filter(item => item !== stable);
+  const version = node("div", "version");
+  if (stable) {
+    const content = node("div");
+    content.append(link(stable.url, "v" + curation.version(stable)), node("span", "", date(stable.published)));
+    version.append(content, actions(stable, version));
+  } else version.append(node("span", "", "暂无匹配稳定版"));
+  const prCount = data.items.filter(i => i.kind === "pr" && i.source === source.name &&
+    ranking.within(i, 7, now) && curation.pull(i).level < 2).length;
+  const prs = node("button", "repo-action", "近 7 天重要 PR · " + prCount);
+  prs.onclick = () => {
+    resetFilters();
+    el("repository").value = source.name;
+    el("period").value = "7";
+    navigate("pr");
+    window.scrollTo(0, 0);
+  };
+  heading.append(title, version, prs, followButton("repos", source.name));
   group.append(heading);
-  if (!items.length) {
-    group.append(node("div", "repo-meta", "暂无已收录动态"));
-    return group;
-  }
-
+  if (!items.length) return group;
   const list = node("ul", "repo-updates");
   const toggle = node("button", "repo-action");
-  toggle.type = "button";
   function update() {
-    const open = expanded.has(source.name);
-    list.replaceChildren(...items.slice(0, open ? items.length : 2).map(item => {
-      const row = node("li");
-      const content = node("div");
-      content.append(link(item.url, item.title),
-        node("div", "repo-meta", [item.kind === "pr" ? "已合并 PR · " + item.tag : item.tag, date(item.published)].filter(Boolean).join(" · ")));
-      row.append(content);
-      row.append(actions(item, row));
-      return row;
-    }));
+    const open = filtered || expanded.has(source.name);
+    list.replaceChildren(...(open ? history.map(updateRow) : []));
+    if (open && stable) {
+      const notes = node("li");
+      notes.append(node("div", "release-notes", stable.summary || stable.title));
+      list.prepend(notes);
+    }
     toggle.setAttribute("aria-expanded", open);
-    toggle.textContent = open ? "收起动态" : "查看其余 " + (items.length - 2) + " 条";
+    toggle.textContent = open ? "收起" : "版本说明与历史 · " + items.length;
   }
+  toggle.hidden = Boolean(filtered);
   toggle.onclick = () => {
     if (expanded.has(source.name)) expanded.delete(source.name);
     else expanded.add(source.name);
@@ -396,9 +463,42 @@ function repoGroup(source, items) {
     updateReading();
   };
   update();
-  group.append(list);
-  if (items.length > 2) group.append(toggle);
+  group.append(toggle, list);
   return group;
+}
+
+function renderRepos(entries, items, now, filtered, showHistory) {
+  const sources = data.sources.filter(s => s.kind === "repo");
+  const sections = [];
+  let count = 0;
+  for (const name of curation.families) {
+    const repos = sources.filter(s => curation.family(s.name) === name)
+      .map(source => ({source, rows: items.filter(i => i.source === source.name)}))
+      .filter(group => !filtered || group.rows.length)
+      .sort((a, b) => Number(follows.repos.includes(b.source.name)) - Number(follows.repos.includes(a.source.name)));
+    if (!repos.length) continue;
+    count += repos.length;
+    const heading = node("div", "section-title");
+    heading.append(node("h2", "", name + " · " + repos.length));
+    const extra = name === curation.families[2] && !filtered;
+    if (extra) {
+      const toggle = node("button", "repo-action", expanded.has(name) ? "收起" : "展开");
+      toggle.setAttribute("aria-expanded", expanded.has(name));
+      toggle.onclick = () => {
+        if (expanded.has(name)) expanded.delete(name);
+        else expanded.add(name);
+        render();
+      };
+      heading.append(toggle);
+    }
+    sections.push(heading);
+    if (!extra || expanded.has(name)) {
+      for (const {source, rows} of repos) sections.push(repoGroup(source, rows, now, showHistory));
+    }
+  }
+  el("count").textContent = count + " 个仓库 · 仅版本与提交";
+  entries.replaceChildren(...sections);
+  if (!count) entries.append(node("div", "empty", "暂无匹配版本或提交。"));
 }
 
 function sourceRow(source) {
@@ -413,46 +513,42 @@ function sourceRow(source) {
   return row;
 }
 
-function collectRows(items, query) {
-  if (view !== "all" && view !== "repo") return items.map(item => ({item, date: item.published}));
-  const byRepo = new Map(data.sources.filter(source => source.kind === "repo")
-    .map(source => [source.name, {source, items: [], date: ""}]));
-  const rows = [];
-  for (const item of items) {
-    if (!["repo", "pr"].includes(item.kind)) {
-      rows.push({item, date: item.published});
-    } else if (byRepo.has(item.source)) {
-      const group = byRepo.get(item.source);
-      if (!group.items.length) group.date = item.published;
-      group.items.push(item);
-    }
-  }
-  for (const group of byRepo.values()) {
-    if (group.items.length || (view === "repo" && !query)) rows.push(group);
-  }
-  return rows.sort((a, b) => b.date.localeCompare(a.date));
+function resetFilters() {
+  for (const id of controls) el(id).value = id === "sort" ? "recommended" : "";
+}
+
+function preference(item) {
+  return (reasons(item).length ? 2 : 0) + (read.has(item.key) ? 0 : 1) + (isNew(item) ? 0.25 : 0);
+}
+
+function referenceTime() {
+  const latest = data.sources.map(s => s.checked).filter(Boolean).sort().at(-1);
+  return staticSite && latest ? Date.parse(latest) : Date.now();
 }
 
 function renderDigest(entries, now) {
-  const priority = item => (reasons(item).length ? 2 : 0) + (read.has(item.key) ? 0 : 1);
-  const sections = ranking.highlights(data.items.filter(matchesRead), now, priority);
-  const total = sections.reduce((n, [, items]) => n + items.length, 0);
-  el("count").textContent = "近 7 天 · " + total + " 条精选";
+  const sections = ranking.highlights(data.items.filter(matchesRead), now, preference);
+  const picks = sections.flatMap(([, items]) => items);
+  const fresh = picks.filter(isNew).length;
+  el("count").textContent = "近 7 天 · " + picks.length + " 条精选 · " +
+    picks.filter(i => !read.has(i.key)).length + " 未读" + (fresh ? " · " + fresh + " 新增" : "");
   entries.replaceChildren();
-  const targets = {"论文精选": "paper", "框架发布": "repo", "重要 PR": "pr", "技术与公司动态": "all"};
+  const targets = {"优先检查": "pr", "论文精选": "paper", "框架发布": "repo",
+    "重要 PR": "pr", "公司与新闻": "all", "技术博客": "blog"};
   for (const [title, items] of sections) {
     const heading = node("div", "section-title");
     const more = node("button", "repo-action", "查看全部 →");
     more.onclick = () => {
-      for (const id of controls) el(id).value = id === "sort" ? "recent" : "";
+      resetFilters();
+      if (title === "优先检查") el("tier").value = "P0";
       navigate(targets[title]);
       window.scrollTo(0, 0);
     };
-    heading.append(node("h2", "", title), more);
+    heading.append(node("h2", "", title + " · " + items.length), more);
     entries.append(heading, ...items.map(article));
   }
-  if (!total) entries.append(node("div", "empty", data.items.length ?
-    "近 7 天暂无精选，可切换至全部查看历史。" : "正在读取资讯…"));
+  if (!picks.length) entries.append(node("div", "empty", data.items.length ?
+    "近 7 天暂无匹配精选，可切换至全部资讯查看历史。" : "正在读取资讯…"));
 }
 
 function matchesRead(item) {
@@ -475,18 +571,24 @@ function configureFilters() {
   el("reading").hidden = view === "sources";
   el("sort").hidden = view !== "paper";
   el("company").hidden = ["repo", "pr", "digest", "sources"].includes(view);
-  el("type").hidden = !["following", "companies", "saved", "repo", "all"].includes(view);
+  el("type").hidden = !["following", "companies", "saved", "all"].includes(view);
   el("repository").hidden = !["pr", "repo"].includes(view);
-  el("impact").hidden = view !== "pr";
+  el("tier").hidden = el("impact").hidden = view !== "pr";
+  el("category").hidden = view !== "blog";
+  el("scope").hidden = !["news", "blog", "companies", "model", "following"].includes(view);
+  const searching = Boolean(el("search").value.trim());
+  el("scope").options[0].text = searching ? "搜索全部" : "精选";
+  el("tier").options[0].text = searching ? "搜索全部" : "P0 + P1";
   if (!data.sources.length) return;
 
   const kinds = ["news", "blog", "paper", "model"];
   if (view !== "companies") kinds.push("repo", "pr");
-  fillSelect("type", "全部类型", view === "repo" ? ["repo", "pr"] : kinds,
+  fillSelect("category", "全部分类", ["算法解读", "工程实践", "技术复盘", "模型报告", "其他"]);
+  fillSelect("type", "全部类型", kinds,
     {...views, repo: "发布与提交"});
   fillSelect("company", "所有公司", companyNames());
   fillSelect("repository", "全部仓库", repoNames());
-  fillSelect("impact", "全部改动", [...new Set(data.items.filter(i => i.kind === "pr").map(i => i.tag))].sort());
+  fillSelect("impact", "全部改动", [...new Set(data.items.filter(i => i.kind === "pr").map(i => curation.pull(i).reason))].sort());
   saveFilters();
 }
 
@@ -518,7 +620,7 @@ function renderContext() {
   } else {
     const repo = el("repository").value;
     if (repo) header.append(node("h2", "", repo), followButton("repos", repo));
-    info.textContent = "追踪 " + repoNames().length + " 个仓库，按合并时间排列。根据 PR 标题和标签识别重要改动。";
+    info.textContent = "P0 优先检查训练正确性，P1 关注重要改动。选择全部 PR 或搜索，可查一般更新与维护项。";
   }
 }
 
@@ -528,7 +630,7 @@ function matchesView(item) {
     case "companies": return Boolean(item.companies?.length);
     case "following": return reasons(item).length > 0;
     case "saved": return saved.has(item.key);
-    case "repo": return ["repo", "pr"].includes(item.kind);
+
     default: return item.kind === view;
   }
 }
@@ -557,6 +659,8 @@ function renderFeed() {
   const type = selected("type");
   const repo = selected("repository");
   const impact = selected("impact");
+  const category = selected("category");
+  const tier = selected("tier");
   const entries = el("entries");
   el("more").hidden = true;
   const now = staticSite && latest ? Date.parse(latest) : Date.now();
@@ -581,22 +685,46 @@ function renderFeed() {
     (!company || item.companies?.includes(company)) &&
     (!type || item.kind === type) &&
     (!repo || item.source === repo) &&
-    (!impact || item.tag === impact) &&
-    (!query || [item.title, item.summary, item.source, item.tag, item.key, item.url, ...(item.authors || []),
+    (!impact || curation.pull(item).reason === impact) &&
+    (!category || curation.blog(item) === category) &&
+    (!query || [item.title, item.summary, item.source, item.tag, item.key, item.url, ...(item.evidence?.paths || []), ...(item.authors || []),
       ...(item.institutions || []), ...(item.companies || [])].join(" ").toLowerCase().includes(query)));
-  if (view === "paper") items = ranking.papers(items, el("sort").value, now);
-  const rows = collectRows(items, query || company || period || type || repo || el("read").value);
-  el("count").textContent = view === "repo" ? rows.length + " 个仓库 · " + items.length + " 条动态" :
-    items.length + " 条资讯";
-  entries.replaceChildren(...rows.slice(0, limit).map(row => row.item ? article(row.item) : repoGroup(row.source, row.items)));
-  if (!rows.length) {
+  if (view === "repo") {
+    renderRepos(entries, items, now, Boolean(query || period || repo || el("read").value), Boolean(query || period || el("read").value));
+    return;
+  }
+  const total = items.length;
+  if (view === "paper") items = ranking.papers(items, el("sort").value, now, preference);
+  if (view === "pr") {
+    const level = item => curation.pull(item).level;
+    if (tier && tier !== "all") items = items.filter(item => "P" + level(item) === tier);
+    if (!tier && !query && !impact) items = items.filter(item => level(item) <= 1);
+    items.sort((a, b) => level(a) - level(b));
+  }
+  const curated = !el("scope").hidden && !query && !selected("scope") && !category;
+  if (curated) {
+    items = curation.events(items.filter(i => {
+      if (view === "following" && reasons(i).some(reason => follows.keywords.includes(reason))) return true;
+      if (i.kind === "pr") return curation.pull(i).level < 2;
+      if (i.kind === "repo") return Boolean(curation.version(i));
+      return curation.story(i) !== "其他";
+    }));
+  }
+  el("count").textContent = items.length + (curated ? " 组" : " 条资讯") +
+    (items.length < total ? " · 原始 " + total + " 条" : "");
+  const visible = view === "pr" && !tier ? Math.max(limit, items.filter(i => !curation.pull(i).level).length) : limit;
+  entries.replaceChildren(...items.slice(0, visible).map(article));
+  if (!items.length) {
     let message = "没有匹配的资讯，试试更换筛选条件。";
+    if (total && curated) message = "暂无精选，选择「全部原始条目」查看匹配内容。";
+    if (total && view === "pr") message = "暂无此级别的改动，选择「全部 PR」查看所有匹配内容。";
     if (view === "following" && !Object.values(follows).flat().length) message = "添加关注后，匹配的动态会出现在这里。";
     if (view === "saved" && !saved.size) message = "点击星标即可收藏资讯。";
     if (!data.sources.length) message = "正在读取资讯…";
     entries.append(node("div", "empty", message));
   }
-  el("more").hidden = rows.length <= limit;
+  el("more").hidden = items.length <= visible;
+  limit = visible;
 }
 
 async function load(force = false) {
@@ -606,6 +734,10 @@ async function load(force = false) {
     const updated = await response.json();
     if (!force && !notice && JSON.stringify(updated) === JSON.stringify(data)) return;
     data = updated;
+    const latest = data.sources.map(s => s.checked).filter(Boolean).sort().at(-1);
+    if (latest) {
+      try { localStorage.setItem("kapi.lastVisit", latest); } catch {}
+    }
     if (notice === "无法读取资讯，请稍后重试。") notice = "";
   } catch {
     notice = "无法读取资讯，请稍后重试。";
@@ -632,17 +764,19 @@ for (const button of document.querySelectorAll("[data-view]")) {
   button.onclick = () => {
     const next = button.dataset.view;
     if (view !== next) {
-      for (const id of ["impact", "type", "repository"]) el(id).value = "";
-      if (["following", "companies", "pr", "digest", "saved", "repo"].includes(next) ||
-          ["digest", "following", "saved", "repo", "pr", "sources"].includes(view)) {
-        for (const id of ["company", "period", "topic", "search"]) el(id).value = "";
-      }
+      const mode = el("read").value;
+      resetFilters();
+      el("read").value = mode;
     }
     navigate(next);
   };
 }
 for (const id of controls) {
   el(id).addEventListener(id === "search" ? "input" : "change", () => {
+    if (id === "tier") el("impact").value = "";
+    if (id === "impact" && el("impact").value) el("tier").value = "all";
+    if (id === "category") el("scope").value = el("category").value ? "all" : "";
+    if (id === "scope") el("category").value = "";
     limit = batchSize;
     render();
   });

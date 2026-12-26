@@ -30,7 +30,7 @@ test("merging backups preserves local state, deduplicates and rejects invalid da
 });
 
 test("digest promotes personal PRs, limits one per repo and respects the week window", () => {
-  const make = (source, priority, published = "2025-01-09") => ({kind: "pr", source, priority, published});
+  const make = (source, priority, published = "2025-01-09") => ({kind: "pr", title: "Enable async rollout", source, priority, published});
   const prs = [make("a", 0), make("b", 1), make("c", 0), make("d", 2), make("b", 3), make("z", 3, "2024-01-01")];
   const sections = ranking.highlights(prs, Date.parse("2025-01-10"), item => item.priority);
   assert.deepEqual(sections, [["重要 PR", [prs[4], prs[3], prs[0]]]]);

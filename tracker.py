@@ -17,8 +17,8 @@ from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 import xml.etree.ElementTree as ET
 
-from engineering import configured_sources, model_records, pull_records
-from research import ARXIV_ID, article_urls, download, normalize_names, paper_metadata, read_article
+from engineering import configured_sources, model_records, pull_records, pull_evidence
+from research import ARXIV_ID, article_urls, download, listing_dates, normalize_names, paper_metadata, read_article
 
 ROOT = Path(__file__).resolve().parent
 DB = Path(os.environ.get("KAPI_DB", ROOT / "data" / "tracker.sqlite3"))
@@ -116,7 +116,7 @@ def feed_items(source, payload):
         title = plain(field("title"))
         summary = plain(field("summary", "description", "content"))
         topic = {"blog": RL, "news": LLM}.get(kind)
-        if topic and not source.get("papers") and not topic.search(title + " " + summary):
+        if topic and not source.get("engineering") and not source.get("papers") and not topic.search(title + " " + summary):
             continue
         if kind == "repo":
             tag = "开发动态" if "/commits/" in source["url"] else "版本发布"
@@ -186,8 +186,10 @@ def fetch(source, previous=None):
         return arxiv_pages(source, previous), set(), 0
     missed = 0
     paper_ids = list(source.get("papers", []))
-    if source["kind"] == "company":
-        articles = article_urls(source, download(source["url"]))
+    if source.get("article_path"):
+        listing = download(source["url"])
+        articles = article_urls(source, listing)
+        dates = listing_dates(source, listing) if source["kind"] == "blog" else {}
         rows = []
         if not articles:
             raise ValueError("No official article links found")
@@ -197,11 +199,13 @@ def fetch(source, previous=None):
                 url = jobs[job]
                 try:
                     title, summary, published, ids = job.result()
+                    published = published or dates.get(url.rstrip("/"), "")
                 except FETCH_ERRORS:
                     missed += 1
                     continue
-                paper_ids.extend(ids)
-                kind = "blog" if "/blog/" in urlsplit(url).path else "news"
+                if source["kind"] == "company":
+                    paper_ids.extend(ids)
+                kind = "blog" if source["kind"] == "blog" or "/blog/" in urlsplit(url).path else "news"
                 row = item(kind, title, summary, source["name"], url, published,
                            tag="官方博客" if kind == "blog" else "官方新闻")
                 if row:
@@ -229,6 +233,8 @@ def connect():
             key TEXT PRIMARY KEY, kind TEXT, title TEXT, summary TEXT, source TEXT,
             url TEXT, published TEXT, votes INTEGER, tag TEXT
         );
+        CREATE TABLE IF NOT EXISTS first_seen (key TEXT PRIMARY KEY, seen TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS pr_details (key TEXT PRIMARY KEY, details TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS status (
             name TEXT PRIMARY KEY, checked TEXT, ok INTEGER, detail TEXT
         );
@@ -252,10 +258,16 @@ def connect():
 
 
 def save_items(conn, rows):
+    seen = now().isoformat()
+    conn.executemany("INSERT OR IGNORE INTO first_seen VALUES (?, ?)",
+                     [(row["key"], row.get("first_seen", seen) or "") for row in rows])
+    conn.executemany("INSERT OR REPLACE INTO pr_details VALUES (?, ?)",
+                     [(row["key"], json.dumps(row["evidence"])) for row in rows if row.get("evidence")])
     conn.executemany("""
         INSERT INTO items VALUES (:key,:kind,:title,:summary,:source,:url,:published,:votes,:tag)
         ON CONFLICT(key) DO UPDATE SET
-            title=excluded.title, summary=excluded.summary, source=excluded.source,
+            title=excluded.title, summary=CASE WHEN excluded.kind='pr' AND excluded.summary=''
+                THEN items.summary ELSE excluded.summary END, source=excluded.source,
             url=excluded.url, published=excluded.published, votes=excluded.votes, tag=excluded.tag
         WHERE items.tag != 'Daily Papers' OR excluded.tag = 'Daily Papers'
     """, rows)
@@ -367,6 +379,26 @@ def refresh_paper_metadata(conn):
             conn.commit()
 
 
+def enrich_pulls(conn):
+    # Keep the unauthenticated hourly allowance for collecting the actual feeds.
+    if not os.environ.get("TRACKER_GITHUB_TOKEN"):
+        return
+    rows = conn.execute("""
+        SELECT i.* FROM items i LEFT JOIN pr_details d ON i.key=d.key
+        WHERE kind='pr' AND d.key IS NULL ORDER BY published DESC LIMIT 36
+    """).fetchall()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        jobs = {pool.submit(pull_evidence, row): row["key"] for row in rows}
+        for job in concurrent.futures.as_completed(jobs):
+            try:
+                evidence, summary = job.result()
+            except (*FETCH_ERRORS, KeyError, TypeError, AttributeError):
+                continue
+            conn.execute("INSERT OR REPLACE INTO pr_details VALUES (?, ?)", (jobs[job], json.dumps(evidence)))
+            conn.execute("UPDATE items SET summary=? WHERE key=?", (summary, jobs[job]))
+    conn.commit()
+
+
 def sync():
     if not LOCK.acquire(blocking=False):
         return None
@@ -375,6 +407,9 @@ def sync():
         report, companies, daily = {}, {}, set()
         with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool, connect() as conn:
             start = now()
+            # An existing database predates per-item timestamps.
+            conn.execute("INSERT OR IGNORE INTO first_seen SELECT key, '' FROM items")
+            conn.commit()
             previous = {row["name"]: datetime.fromisoformat(row["checked"])
                         for row in conn.execute("SELECT * FROM checkpoints")}
             jobs = {pool.submit(fetch, src, previous.get(src["name"])): src for src in sources}
@@ -400,6 +435,7 @@ def sync():
                 conn.execute("INSERT OR REPLACE INTO status VALUES (?,?,?,?)",
                              (name, now().isoformat(), report[name], detail))
                 conn.commit()
+            enrich_pulls(conn)
             if companies:
                 save_company_papers(conn, companies, report)
             if daily:
@@ -426,9 +462,13 @@ def dashboard():
     active_repos = {source["name"] for source in sources if source["kind"] == "repo"}
     with connect() as conn:
         entries = [
-            dict(row) for row in conn.execute("SELECT * FROM items ORDER BY published DESC, key")
+            dict(row) for row in conn.execute("SELECT items.*, seen AS first_seen FROM items LEFT JOIN first_seen USING(key) ORDER BY published DESC, key")
             if row["kind"] not in ("repo", "pr") or row["source"] in active_repos
         ]
+        evidence = {r["key"]: json.loads(r["details"]) for r in conn.execute("SELECT * FROM pr_details")}
+        for entry in entries:
+            if entry["key"] in evidence:
+                entry["evidence"] = evidence[entry["key"]]
         metadata = {row["key"]: dict(row) for row in conn.execute("SELECT * FROM paper_metadata")}
         companies = {}
         for row in conn.execute("SELECT * FROM paper_companies ORDER BY company"):
@@ -526,6 +566,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         files = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "application/javascript"),
                  "/library.js": ("library.js", "application/javascript"),
+                 "/curation.js": ("curation.js", "application/javascript"),
                  "/ranking.js": ("ranking.js", "application/javascript"),
                  "/style.css": ("style.css", "text/css")}
         if path == "/api/feed":

@@ -163,3 +163,40 @@ main { padding-block: 38px 56px; }
   #settings { padding: 14px; }
   .dialog-foot { bottom: -14px; }
 }
+
+.subnav { display: flex; gap: 5px; margin-top: 14px; flex-wrap: wrap; }
+.subnav:not(:has(button:not([hidden]))) { display: none; }
+.subnav button { border: 0; border-radius: 6px; background: none; color: var(--secondary); padding: 5px 11px; font-size: 13px; }
+.subnav button[aria-current], .subnav button:hover { background: #e7ebfb; color: var(--accent); }
+.subnav button[aria-current] { font-weight: 650; }
+.level { font-weight: 600; }
+.level-0 { color: #ab4229; }
+.level-1 { color: #236751; }
+.event-links, .evidence { margin-top: 5px; font-size: 12px; overflow-wrap: anywhere; }
+.event-links summary, .evidence summary { color: var(--accent); }
+.event-links li { grid-template-columns: minmax(0, 1fr) auto; }
+.repo-head { align-items: center; display: grid; grid-template-columns: 1fr 2fr 1fr auto; }
+.repo-head .repo-action { justify-self: start; }
+.version, .version > div:first-child { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.version { font-size: 12px; color: var(--muted); }
+.version a { font-size: 14px; color: var(--accent); font-weight: 650; }
+.version.is-read a { color: var(--muted); }
+.release-notes { overflow-wrap: anywhere; color: var(--secondary); font-size: 13px; }
+.repository { padding-block: 11px; }
+.repo-updates:empty { margin: 0; }
+.ranking-note { max-height: 65vh; overflow: auto; }
+@media (max-width: 780px) {
+  .repo-head { grid-template-columns: 1fr auto; gap: 5px; }
+  .repo-head > .follow { grid-area: 1 / 2; }
+  .version { grid-area: 2 / 1 / 3 / 3; justify-content: space-between; }
+  .version .actions { flex-direction: row; }
+  .repo-head .repo-action { grid-column: 1 / 3; }
+  .repo-head + button { float: right; margin-top: -27px; }
+}
+@media (max-width: 620px) {
+  .nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 6px; }
+  .nav button { padding-block: 8px; }
+  .results-meta { gap: 5px; }
+  .filters { gap: 6px; padding-top: 12px; }
+  .event-links .repo-updates a { font-size: 12px; }
+}

@@ -48,6 +48,7 @@ class Page(HTMLParser):
     def __init__(self, content):
         super().__init__(convert_charrefs=True)
         self.meta = {}
+        self.timestamp = ""
         self.links = []
         self.schema = []
         self._script = None
@@ -56,6 +57,8 @@ class Page(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag == "time" and not self.timestamp:
+            self.timestamp = attrs.get("datetime") or ""
         if tag == "a" and attrs.get("href"):
             self._link = [attrs["href"], []]
         elif tag == "meta" and attrs.get("content"):
@@ -92,6 +95,20 @@ def schema_date(value):
     return ""
 
 
+def listing_dates(source, content):
+    dates = {}
+    for href, label in Page(content).links:
+        match = re.search(r"\b([A-Za-z]{3,9}) (\d{1,2}), (\d{4})\b", label)
+        if match:
+            month, day, year = match.groups()
+            try:
+                date = datetime.strptime(f"{month[:3]} {day} {year}", "%b %d %Y")
+            except ValueError:
+                continue
+            dates[urljoin(source["url"], href).rstrip("/")] = date.date().isoformat()
+    return dates
+
+
 def article_urls(source, content):
     index = source["url"]
     host = urlsplit(index).hostname.removeprefix("www.")
@@ -110,7 +127,7 @@ def read_article(url):
     page = Page(download(url))
     title = page.meta.get("og:title") or page.meta.get("twitter:title")
     summary = page.meta.get("description") or page.meta.get("og:description") or ""
-    published = page.meta.get("article:published_time") or schema_date(page.schema)
+    published = page.meta.get("article:published_time") or schema_date(page.schema) or page.timestamp
     if not published and urlsplit(url).hostname == "api-docs.deepseek.com":
         for href, label in page.links:
             match = re.search(r"\d{4}/\d{2}/\d{2}", label)

@@ -62,3 +62,14 @@ class CollectionTests(unittest.TestCase):
         with patch("tracker.download", return_value=self.page(0, ["2501.00001"])):
             with self.assertRaises(ValueError):
                 tracker.arxiv_pages(self.source, datetime(2025, 1, 11, tzinfo=timezone.utc))
+
+    def test_refresh_preserves_first_seen_and_enriched_context(self):
+        row = tracker.item("pr", "Fix GRPO", "Description", "slime", "https://github.com/THUDM/slime/pull/7",
+                           "2025-01-10")
+        evidence = {"paths": ["src/worker.py"], "maintenance": False}
+        with tracker.connect() as conn:
+            tracker.save_items(conn, [dict(row, evidence=evidence, first_seen="2025-01-11")])
+            tracker.save_items(conn, [dict(row, summary="")])
+            self.assertEqual(conn.execute("SELECT seen FROM first_seen").fetchone()[0], "2025-01-11")
+            self.assertEqual(json.loads(conn.execute("SELECT details FROM pr_details").fetchone()[0]), evidence)
+            self.assertEqual(conn.execute("SELECT summary FROM items").fetchone()[0], "Description")

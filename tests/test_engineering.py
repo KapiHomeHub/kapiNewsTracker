@@ -75,3 +75,26 @@ class EngineeringTests(unittest.TestCase):
         self.assertEqual(companies[rows[0]["key"]], ["Kimi"])
         self.assertEqual(companies[rows[1]["key"]], ["Kimi"])
         self.assertEqual(companies[rows[2]["key"]], [])
+
+    @patch("engineering.download")
+    def test_file_evidence_requires_complete_page_and_ignores_checklist(self, download):
+        row = {"url": "https://github.com/THUDM/slime/pull/7", "summary": ""}
+        files = [{"filename": "tests/test_reward.py"}]
+        body = {"body": "<!-- template -->\nFix reward issue\n- [ ] 200% faster"}
+        download.side_effect = [json.dumps(files), json.dumps(body), json.dumps(files * 100)]
+        evidence, summary = engineering.pull_evidence(row)
+        self.assertTrue(evidence["maintenance"])
+        self.assertEqual(summary, "Fix reward issue")
+        self.assertFalse(engineering.pull_evidence(dict(row, summary=summary))[0]["maintenance"])
+
+    def test_engineering_blog_uses_listing_date_and_retains_original_url(self):
+        source = dict(name="Thinking Machines", url="https://thinkingmachines.ai/blog/",
+                      kind="blog", article_path="/blog/[^/]+/?")
+        content = b'<a href="/blog/new/">Algorithms <time>Dec 23, 2026</time></a>'
+        with patch("tracker.download", return_value=content), patch("tracker.read_article",
+                return_value=("Algorithms", "New results", "", [])):
+            rows, papers, missed = tracker.fetch(source)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["url"], source["url"] + "new/")
+        self.assertTrue(rows[0]["published"].startswith("2026-12-23"))
+        self.assertEqual((papers, missed), (set(), 0))

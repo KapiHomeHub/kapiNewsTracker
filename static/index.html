@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#f8f9fc">
   <title>News Tracker</title>
   <link rel="stylesheet" href="./style.css">
+  <script src="./curation.js" defer></script>
   <script src="./ranking.js" defer></script>
   <script src="./library.js" defer></script>
   <script src="./app.js" defer></script>
@@ -26,17 +27,23 @@
       <p id="status" role="status">正在读取订阅源…</p>
     </div>
     <nav class="nav" aria-label="资讯分类">
-      <button data-view="digest" aria-current="page">今日精选</button>
-      <button data-view="following">我的关注</button>
-      <button data-view="all">全部</button>
-      <button data-view="companies">公司追踪</button>
-      <button data-view="news">LLM 新闻</button>
+      <button data-view="digest">今日精选</button>
       <button data-view="paper">论文</button>
-      <button data-view="blog">博客</button>
-      <button data-view="repo">开源仓库</button>
-      <button data-view="pr">重要 PR</button>
-      <button data-view="saved">收藏</button>
-      <button data-view="sources">订阅源</button>
+      <button data-view="blog">技术博客</button>
+      <button data-view="companies">公司与新闻</button>
+      <button data-view="repo">开源动态</button>
+      <button data-view="following">我的关注</button>
+    </nav>
+    <nav class="subnav" aria-label="栏目">
+      <button data-group="digest" data-view="digest">精选</button>
+      <button data-group="digest" data-view="all">全部资讯</button>
+      <button data-group="companies" data-view="companies">公司追踪</button>
+      <button data-group="companies" data-view="news">LLM 新闻</button>
+      <button data-group="repo" data-view="repo">版本概览</button>
+      <button data-group="repo" data-view="pr">重要 PR</button>
+      <button data-group="following" data-view="following">关注动态</button>
+      <button data-group="following" data-view="saved">我的收藏</button>
+      <button data-group="following" data-view="sources">订阅源</button>
     </nav>
     <section class="results" aria-labelledby="feed-title">
       <div id="context" hidden></div>
@@ -55,10 +62,24 @@
         <select id="type" aria-label="内容类型" hidden></select>
         <select id="repository" aria-label="筛选仓库" hidden></select>
         <select id="impact" aria-label="改动类型" hidden></select>
+        <select id="scope" aria-label="展示范围" hidden>
+          <option value="">精选</option>
+          <option value="all">全部原始条目</option>
+        </select>
+        <select id="tier" aria-label="PR 级别" hidden>
+          <option value="">P0 + P1</option>
+          <option value="P0">P0 正确性风险</option>
+          <option value="P1">P1 重要变更</option>
+          <option value="P2">P2 一般更新</option>
+          <option value="P3">P3 维护</option>
+          <option value="all">全部 PR</option>
+        </select>
+        <select id="category" aria-label="博客分类" hidden></select>
         <select id="sort" aria-label="论文排序" hidden>
+          <option value="recommended" selected>为我推荐</option>
           <option value="daily">今日热门</option>
           <option value="weekly">本周热门</option>
-          <option value="recent" selected>发表时间</option>
+          <option value="recent">发表时间</option>
           <option value="popular">Daily Papers 点赞数</option>
           <option value="citations">索引引用数</option>
         </select>
@@ -77,15 +98,15 @@
         <details id="ranking">
           <summary>排序依据</summary>
           <div class="ranking-note">
-            <p><strong>今日精选</strong> 公开版以上次采集时间为准，从近 7 天中选取最多 5 篇论文、3 个仓库的发布和 3 个来源的技术或官方动态。论文按热度排序，半衰期 3 天，匹配研究方向的权重加倍。其他栏目优先展示最新更新。</p>
+            <p><strong>今日精选</strong> 从近 7 天选取，P0 全部列出，另选最多 5 篇论文、2 个稳定版、3 条 P1、2 条公司或新闻动态及 1 篇博客。优先关注与未读，新增指上次访问后首次采集。</p>
+            <p><strong>为我推荐</strong> 研究方向 35 分、工程线索 20 分、热度 15 分、命中关注 15 分、时效 10 分、关联团队 5 分。前五优先留出两席给近 7 天尚无热度信号的相关新论文。工程线索来自代码链接及摘要中的复现、评测与量化描述。</p>
             <p><strong>今日 / 本周热门</strong> 分别看近 7 / 30 天的论文，按 1 / 7 天半衰期衰减。综合 Daily Papers 点赞、关联代码 Star、引用数及近 7 天内可比快照的增量。点赞权重最高，缺失信号不加分。</p>
-            <p><strong>论文</strong> 默认按发表时间从新到旧。选择「Daily Papers 点赞数」后，按最近采集到的 Hugging Face 点赞数降序排列，同分按发表时间。没有 Daily Papers 点赞的论文按 0 处理。</p>
+            <p><strong>论文</strong> 可切换至按发表时间从新到旧。选择「Daily Papers 点赞数」后，按最近采集到的 Hugging Face 点赞数降序排列，同分按发表时间。没有 Daily Papers 点赞的论文按 0 处理。</p>
             <p><strong>引用与机构</strong> 用 arXiv DOI 匹配 OpenAlex，缺项时查询 DataCite。引用数来自标注的索引，按数量降序，缺失值末尾，同分按发表时间。</p>
-            <p><strong>博客与 LLM 新闻</strong> 按订阅源提供的发布时间从新到旧，缺少发布时间时用更新时间，日期缺失的条目排在末尾。关键词用来筛选内容。</p>
-            <p><strong>重要 PR</strong> 仅展示已合并的 PR，依据标题和标签筛选性能、稳定性、兼容性、训练与推理修复以及新能力，过滤常见文档、CI 和机器人更新。按合并时间排序。</p>
-            <p><strong>我的关注</strong> 任一关注条件匹配即收录，按时间排序。精选每栏优先展示关注内容及未读项。</p>
-            <p><strong>公司追踪</strong> 按官方源、关联论文和机构归属汇总。模型按 Hugging Face 仓库创建日期排列。</p>
-            <p><strong>GitHub</strong> 每个仓库只显示一组，组内按订阅源时间排列，仓库之间按最新匹配动态排列。</p>
+            <p><strong>重要 PR</strong> 只看已合并改动。根据标题、标签及可用的描述与文件路径估计影响，级别内按合并时间倒序。P0 是需核实的风险，不能据此判断某个版本一定受影响。</p>
+            <p><strong>版本概览</strong> 按仓库展示已收录的最高稳定版本号，展开可查预发布、提交和旧版本。PR 单独展示。</p>
+            <p><strong>公司、新闻与博客</strong> 以发布时间为序，模型使用 Hugging Face 创建时间。精选降低非技术动态的曝光，合并同名事件和模型格式。搜索或选择全部可查看原始记录。</p>
+            <p><strong>我的关注</strong> 命中任一条件即收录，精选会折叠低优先级内容，自定义关键词匹配优先保留。完整记录也可在「今日精选 → 全部资讯」查询。</p>
           </div>
         </details>
       </div>
